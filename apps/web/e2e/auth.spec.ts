@@ -110,7 +110,7 @@ test('inscription complète, déconnexion puis connexion par code PIN', async ({
   expect(visibleCookies).not.toContain('salissa_rt');
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toMatch(/token|jeton/i);
 
-  await page.getByRole('link', { name: 'Mon compte' }).click();
+  await page.getByRole('link', { name: 'Compte', exact: true }).click();
   await expect(page.getByText(/Téléphone : /)).toBeVisible();
   await page.getByRole('button', { name: 'Me déconnecter' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Se connecter');

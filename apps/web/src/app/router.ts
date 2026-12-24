@@ -55,6 +55,36 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, allowLimited: true },
   },
   {
+    path: '/traitements',
+    name: 'treatments',
+    component: () => import('@/features/treatments/TreatmentsView.vue'),
+    meta: { requiresAuth: true, roles: ['PATIENT'] },
+  },
+  {
+    path: '/traitements/nouveau',
+    name: 'treatment-new',
+    component: () => import('@/features/treatments/TreatmentWizardView.vue'),
+    meta: { requiresAuth: true, roles: ['PATIENT'] },
+  },
+  {
+    path: '/traitements/:id/modifier',
+    name: 'treatment-edit',
+    component: () => import('@/features/treatments/TreatmentWizardView.vue'),
+    meta: { requiresAuth: true, roles: ['PATIENT'] },
+  },
+  {
+    path: '/agenda',
+    name: 'agenda',
+    component: () => import('@/features/intakes/AgendaView.vue'),
+    meta: { requiresAuth: true, roles: ['PATIENT'] },
+  },
+  {
+    path: '/rappels',
+    name: 'reminder-settings',
+    component: () => import('@/features/treatments/ReminderSettingsView.vue'),
+    meta: { requiresAuth: true, roles: ['PATIENT'] },
+  },
+  {
     path: '/compte',
     name: 'account',
     component: () => import('@/features/auth/AccountView.vue'),
@@ -74,6 +104,11 @@ if (import.meta.env.DEV) {
     path: '/design-system',
     name: 'design-system',
     component: () => import('@/features/design-system/DesignSystemView.vue'),
+  });
+  routes.push({
+    path: '/maquettes/accueil',
+    name: 'mockup-home',
+    component: () => import('@/features/mockups/MockupHomeView.vue'),
   });
 }
 

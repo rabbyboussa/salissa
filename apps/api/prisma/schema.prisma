@@ -102,6 +102,11 @@ model User {
   assistedAsPatient         AssistedRegistration?  @relation("AssistedPatient")
   assistedRegistrationsMade AssistedRegistration[] @relation("AssistedCreator")
 
+  treatments        Treatment[]
+  intakes           Intake[]
+  pushSubscriptions PushSubscription[]
+  notifications     Notification[]
+
   @@map("users")
 }
 
@@ -119,12 +124,18 @@ model UserRole {
 }
 
 model PatientProfile {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId    String   @unique @map("user_id") @db.Uuid
+  id                      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                  String   @unique @map("user_id") @db.Uuid
   /// Fuseau IANA du patient : les horaires de prise sont stockés en heure locale + ce fuseau.
-  timezone  String   @default("Africa/Brazzaville")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  timezone                String   @default("Africa/Brazzaville")
+  /// Délais des rappels, en minutes après l'heure prévue (1ʳᵉ notification : à l'heure).
+  secondReminderAfterMin  Int      @default(15) @map("second_reminder_after_min")
+  smsAfterMin             Int      @default(30) @map("sms_after_min")
+  missedAfterMin          Int      @default(60) @map("missed_after_min")
+  /// Faux par défaut : les notifications sur écran verrouillé restent neutres.
+  showNameInNotifications Boolean  @default(false) @map("show_name_in_notifications")
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -258,4 +269,246 @@ model AssistedRegistration {
 
   @@index([createdByUserId])
   @@map("assisted_registrations")
+}
+
+enum TreatmentStatus {
+  ACTIVE
+  PAUSED
+  ARCHIVED
+
+  @@map("treatment_status")
+}
+
+enum MealInstruction {
+  NONE
+  BEFORE
+  DURING
+  AFTER
+
+  @@map("meal_instruction")
+}
+
+enum ScheduleKind {
+  DAILY
+  WEEKDAYS
+  EVERY_X_DAYS
+  EVERY_X_HOURS
+  AS_NEEDED
+
+  @@map("schedule_kind")
+}
+
+enum IntakeStatus {
+  PLANNED
+  TAKEN
+  POSTPONED
+  SKIPPED
+  MISSED
+
+  @@map("intake_status")
+}
+
+enum IntakeEventType {
+  TAKEN
+  SKIPPED
+  POSTPONED
+  UNDONE
+  MISSED
+
+  @@map("intake_event_type")
+}
+
+enum IntakeActor {
+  PATIENT
+  CAREGIVER
+  SYSTEM
+
+  @@map("intake_actor")
+}
+
+enum NotificationKind {
+  INTAKE_REMINDER
+  INTAKE_REMINDER_2
+  INTAKE_SMS
+  RENEWAL
+
+  @@map("notification_kind")
+}
+
+enum NotificationChannel {
+  PUSH
+  SMS
+
+  @@map("notification_channel")
+}
+
+enum NotificationStatus {
+  SENT
+  FAILED
+  SKIPPED
+
+  @@map("notification_status")
+}
+
+/// Un médicament suivi par un patient. Les valeurs (dosage, consigne) sont saisies telles que
+/// données par le médecin ou la boîte : l'application n'en propose ni n'en calcule aucune.
+model Treatment {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId         String          @map("patient_id") @db.Uuid
+  name              String
+  form              String
+  dosageText        String          @map("dosage_text")
+  quantityPerIntake Decimal         @map("quantity_per_intake") @db.Decimal(6, 2)
+  meal              MealInstruction @default(NONE)
+  startsOn          DateTime        @map("starts_on") @db.Date
+  endsOn            DateTime?       @map("ends_on") @db.Date
+  status            TreatmentStatus @default(ACTIVE)
+  /// Consigne du médecin, texte libre affiché tel quel (jamais interprété).
+  instructions      String?
+  /// Quantité restante déclarée par le patient ; décrémentée à chaque prise confirmée.
+  stockQuantity     Decimal?        @map("stock_quantity") @db.Decimal(8, 2)
+  renewalNotifiedAt DateTime?       @map("renewal_notified_at") @db.Timestamptz(6)
+  photoKey          String?         @map("photo_key")
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  patient   User                @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  schedules TreatmentSchedule[]
+  intakes   Intake[]
+
+  @@index([patientId, status])
+  @@map("treatments")
+}
+
+/// Horaire d'un traitement. Modifier un horaire ferme la version courante (`valid_to`) et en crée
+/// une nouvelle : les prises déjà passées gardent leur horaire d'origine.
+model TreatmentSchedule {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  treatmentId   String       @map("treatment_id") @db.Uuid
+  kind          ScheduleKind
+  /// Heures locales « HH:MM » dans le fuseau du patient.
+  localTimes    String[]     @map("local_times")
+  /// Jours de la semaine, 1 = lundi … 7 = dimanche (kind = WEEKDAYS).
+  weekdays      Int[]
+  intervalDays  Int?         @map("interval_days")
+  intervalHours Int?         @map("interval_hours")
+  validFrom     DateTime     @map("valid_from") @db.Timestamptz(6)
+  validTo       DateTime?    @map("valid_to") @db.Timestamptz(6)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  treatment Treatment @relation(fields: [treatmentId], references: [id], onDelete: Cascade)
+  intakes   Intake[]
+
+  @@index([treatmentId])
+  @@map("treatment_schedules")
+}
+
+/// Une prise : prévue par un horaire, ou prise « si besoin ». L'identifiant peut être créé par le
+/// téléphone (hors connexion). Nom, dosage et quantité sont copiés au moment de la génération :
+/// modifier le traitement ne réécrit jamais l'historique.
+model Intake {
+  id              String          @id @db.Uuid
+  patientId       String          @map("patient_id") @db.Uuid
+  treatmentId     String          @map("treatment_id") @db.Uuid
+  scheduleId      String?         @map("schedule_id") @db.Uuid
+  /// Nul seulement pour une prise « si besoin ».
+  scheduledAt     DateTime?       @map("scheduled_at") @db.Timestamptz(6)
+  asNeeded        Boolean         @default(false) @map("as_needed")
+  treatmentName   String          @map("treatment_name")
+  dosageText      String          @map("dosage_text")
+  quantity        Decimal         @db.Decimal(6, 2)
+  meal            MealInstruction
+  status          IntakeStatus    @default(PLANNED)
+  /// Heure de la prise telle que déclarée par l'appareil (peut différer de l'heure de réception).
+  takenAt         DateTime?       @map("taken_at") @db.Timestamptz(6)
+  /// Prise confirmée après être passée « manquée ».
+  late            Boolean         @default(false)
+  skipReason      String?         @map("skip_reason")
+  postponedUntil  DateTime?       @map("postponed_until") @db.Timestamptz(6)
+  /// 0 rien envoyé · 1 rappel à l'heure · 2 second rappel · 3 SMS · 4 traitée (manquée).
+  reminderStage   Int             @default(0) @map("reminder_stage")
+  actor           IntakeActor     @default(PATIENT)
+  statusChangedAt DateTime        @default(now()) @map("status_changed_at") @db.Timestamptz(6)
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  patient   User               @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  treatment Treatment          @relation(fields: [treatmentId], references: [id], onDelete: Cascade)
+  schedule  TreatmentSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  events    IntakeEvent[]
+
+  @@unique([scheduleId, scheduledAt])
+  @@index([patientId, scheduledAt])
+  @@index([treatmentId])
+  @@map("intakes")
+}
+
+/// Journal d'une prise, en ajout seul. `client_event_id` rend la synchronisation hors connexion
+/// idempotente : le même événement reçu deux fois n'est appliqué qu'une fois.
+model IntakeEvent {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  intakeId      String          @map("intake_id") @db.Uuid
+  clientEventId String?         @unique @map("client_event_id") @db.Uuid
+  type          IntakeEventType
+  actor         IntakeActor     @default(PATIENT)
+  /// Heure déclarée par l'appareil.
+  occurredAt    DateTime        @map("occurred_at") @db.Timestamptz(6)
+  receivedAt    DateTime        @default(now()) @map("received_at") @db.Timestamptz(6)
+  reason        String?
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  intake Intake @relation(fields: [intakeId], references: [id], onDelete: Cascade)
+
+  @@index([intakeId, receivedAt])
+  @@map("intake_events")
+}
+
+model PushSubscription {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+/// Trace d'un envoi. Le texte n'est pas conservé : il est neutre par construction.
+model Notification {
+  id          String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String              @map("user_id") @db.Uuid
+  intakeId    String?             @map("intake_id") @db.Uuid
+  treatmentId String?             @map("treatment_id") @db.Uuid
+  kind        NotificationKind
+  channel     NotificationChannel
+  status      NotificationStatus
+  sentAt      DateTime?           @map("sent_at") @db.Timestamptz(6)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+/// Événements critiques à diffuser (ADR 0003). Les charges ne contiennent que des identifiants.
+model OutboxEvent {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type        String
+  aggregateId String    @map("aggregate_id") @db.Uuid
+  payload     Json
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([processedAt, createdAt])
+  @@map("outbox_events")
 }

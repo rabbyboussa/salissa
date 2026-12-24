@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "salissa-dev",
+      "credentials": [{ "accessKey": "dev", "secretKey": "dev-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

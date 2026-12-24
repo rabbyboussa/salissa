@@ -7,6 +7,13 @@ import { ProvidersModule } from './infrastructure/providers/providers.module';
 import { QueueModule } from './infrastructure/queue/queue.module';
 import { RedisModule } from './infrastructure/redis/redis.module';
 import { SystemProcessor } from './infrastructure/queue/system.processor';
+import { SecurityModule } from './common/security/security.module';
+import { EventsModule } from './common/events/domain-events.service';
+import { OutboxModule } from './common/outbox/outbox.module';
+import { IntakesModule } from './modules/intakes/intakes.module';
+import { PlanningProcessor } from './modules/intakes/planning.processor';
+import { NotificationsModule } from './modules/notifications/notifications.module';
+import { TreatmentsModule } from './modules/treatments/treatments.module';
 
 /** Point d'entrée des tâches de fond : mêmes infrastructures que l'API, sans HTTP. */
 @Module({
@@ -20,7 +27,13 @@ import { SystemProcessor } from './infrastructure/queue/system.processor';
     RedisModule,
     QueueModule,
     ProvidersModule,
+    SecurityModule,
+    EventsModule,
+    OutboxModule,
+    TreatmentsModule,
+    NotificationsModule,
+    IntakesModule,
   ],
-  providers: [SystemProcessor],
+  providers: [SystemProcessor, PlanningProcessor],
 })
 export class WorkerModule {}

@@ -55,3 +55,50 @@ describe('loadConfig', () => {
     ).toThrow(/prestataires simulés/);
   });
 });
+
+describe('configuration des notifications et du stockage', () => {
+  const env = { ...base };
+
+  it('exige les clés VAPID pour le Web Push', () => {
+    expect(() => loadConfig({ ...env, PUSH_PROVIDER: 'webpush' })).toThrow(/VAPID_PUBLIC_KEY/);
+    const config = loadConfig({
+      ...env,
+      PUSH_PROVIDER: 'webpush',
+      VAPID_PUBLIC_KEY: 'pub',
+      VAPID_PRIVATE_KEY: 'priv',
+      VAPID_SUBJECT: 'mailto:contact@exemple.invalid',
+    });
+    expect(config.providers.push).toBe('webpush');
+    expect(config.push.vapid?.publicKey).toBe('pub');
+  });
+
+  it('refuse un contact VAPID qui n’est ni mailto: ni https://', () => {
+    expect(() =>
+      loadConfig({
+        ...env,
+        VAPID_PUBLIC_KEY: 'pub',
+        VAPID_PRIVATE_KEY: 'priv',
+        VAPID_SUBJECT: 'contact',
+      }),
+    ).toThrow(/VAPID_SUBJECT/);
+  });
+
+  it('exige la configuration S3 pour le stockage S3', () => {
+    expect(() => loadConfig({ ...env, STORAGE_PROVIDER: 's3' })).toThrow(/S3_ENDPOINT/);
+    const config = loadConfig({
+      ...env,
+      STORAGE_PROVIDER: 's3',
+      S3_ENDPOINT: 'http://localhost:8333',
+      S3_BUCKET: 'b',
+      S3_ACCESS_KEY: 'k',
+      S3_SECRET_KEY: 's',
+    });
+    expect(config.s3?.forcePathStyle).toBe(true);
+  });
+
+  it('refuse toujours de démarrer en production avec un prestataire simulé', () => {
+    expect(() =>
+      loadConfig({ ...env, NODE_ENV: 'production', CORS_ORIGINS: 'https://x.invalid' }),
+    ).toThrow(/simulés/);
+  });
+});

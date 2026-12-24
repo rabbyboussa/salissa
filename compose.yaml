@@ -18,10 +18,15 @@ x-api-env: &api-env
   S3_BUCKET: salissa-dev
   S3_ACCESS_KEY: dev
   S3_SECRET_KEY: dev-secret
+  # Clés VAPID de développement uniquement (paire jetable). Pour envoyer de vraies notifications à votre
+  # navigateur en local : PUSH_PROVIDER=webpush. Par défaut les envois sont simulés.
+  VAPID_PUBLIC_KEY: BPY85t0HGVz6Cn33wdEeWwTkhyahFXaGa-MvA1gZxo41F2D_c7wsDIEmVgRcOHE8QGod1O-r-oVUHZeS1LmBPwA
+  VAPID_PRIVATE_KEY: _IhyeP_pWU9pSm-KQ2nBaq2ReO5z0Ge_z4KfJY3y8B4
+  VAPID_SUBJECT: mailto:dev@salissa.invalid
   SMS_PROVIDER: mock
-  PUSH_PROVIDER: mock
+  PUSH_PROVIDER: ${PUSH_PROVIDER:-mock}
   PAYMENT_PROVIDER: mock
-  STORAGE_PROVIDER: mock
+  STORAGE_PROVIDER: s3
   DELIVERY_PROVIDER: mock
 
 x-api-build: &api-build
@@ -64,11 +69,21 @@ services:
       retries: 10
 
   s3:
-    # Stockage compatible S3 (SeaweedFS, activement maintenu). Utilisé à partir de la phase 5.
+    # Stockage compatible S3 (SeaweedFS, activement maintenu) : photos de boîtes, puis ordonnances.
+    # Les identifiants sont exigés (docker/seaweedfs-s3.json) : aucun objet n'est lisible anonymement.
     image: chrislusf/seaweedfs:4.59
-    command: ['server', '-dir=/data', '-s3', '-s3.port=8333', '-ip.bind=0.0.0.0']
+    command:
+      [
+        'server',
+        '-dir=/data',
+        '-s3',
+        '-s3.port=8333',
+        '-s3.config=/etc/seaweedfs/s3.json',
+        '-ip.bind=0.0.0.0',
+      ]
     volumes:
       - s3_data:/data
+      - ./docker/seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro
     ports:
       - '127.0.0.1:8333:8333'
     healthcheck:

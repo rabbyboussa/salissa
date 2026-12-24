@@ -6,7 +6,9 @@ import {
   type PublicUser,
   type RoleName,
 } from '@/features/auth/auth-api';
+import { offlineStore } from '@/features/intakes/offline-store';
 import { ApiError } from '@/shared/api/http';
+import { useSyncStore } from './sync';
 
 type SessionStatus = 'unknown' | 'anonymous' | 'authenticated';
 
@@ -35,16 +37,42 @@ export const useSessionStore = defineStore('session', () => {
     status.value = 'anonymous';
   }
 
-  /** Charge l'état de la session au démarrage ; en cas d'échec réseau, l'état reste « inconnu ». */
+  /** Mémorise de quoi rouvrir l'application sans réseau ; change de compte = on efface les données locales. */
+  async function remember(next: PublicUser): Promise<void> {
+    const previous = await offlineStore.getSession();
+    if (previous && previous.id !== next.id) await offlineStore.clear();
+    await offlineStore.putSession({ id: next.id, firstName: next.firstName, roles: next.roles });
+  }
+
+  /**
+   * Charge l'état de la session au démarrage. Sans réseau, on rouvre la dernière session connue
+   * (les données du téléphone restent lisibles) ; le serveur reste l'autorité dès que le réseau revient.
+   */
   async function load(): Promise<void> {
     try {
       const me = await authApi.me();
       user.value = me.user;
       mfaPending.value = me.session.mfaPending;
       status.value = 'authenticated';
+      if (!me.session.mfaPending) void remember(me.user);
     } catch (error) {
       if (error instanceof ApiError && error.status === 0) {
-        if (status.value === 'unknown') status.value = 'anonymous';
+        if (status.value === 'unknown') {
+          const hint = await offlineStore.getSession();
+          if (hint) {
+            user.value = {
+              id: hint.id,
+              firstName: hint.firstName,
+              lastName: null,
+              roles: hint.roles,
+              status: 'ACTIVE',
+              phoneMasked: '',
+            };
+            status.value = 'authenticated';
+          } else {
+            status.value = 'anonymous';
+          }
+        }
         return;
       }
       setAnonymous();
@@ -61,11 +89,13 @@ export const useSessionStore = defineStore('session', () => {
     challengeToken.value = null;
     status.value = 'authenticated';
     mfaPending.value = outcome.status === 'totp_enrollment_required';
+    if (outcome.status === 'ok') void remember(outcome.user);
     return outcome.status === 'ok' ? 'done' : 'enroll';
   }
 
   function markMfaDone(): void {
     mfaPending.value = false;
+    if (user.value) void remember(user.value);
   }
 
   async function logout(): Promise<void> {
@@ -74,6 +104,9 @@ export const useSessionStore = defineStore('session', () => {
     } catch {
       // La session locale est effacée dans tous les cas : le serveur expire de toute façon le jeton.
     }
+    // Déconnexion voulue : plus aucune donnée de santé ne reste sur ce téléphone.
+    await offlineStore.clear();
+    useSyncStore().reset();
     setAnonymous();
   }
 

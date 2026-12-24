@@ -60,3 +60,14 @@
 - **Format du numéro congolais** (+242, 9 chiffres) : à confirmer avec l'opérateur ou le prestataire SMS.
 - **Journaux de sécurité** (échecs de connexion, limites) : durée de conservation et information des utilisateurs.
 - **Sessions et appareils** : cookie d'appareil de confiance (30 jours) ; information et recueil éventuel du consentement pour ce traceur strictement nécessaire.
+
+## 9. Traitements, rappels et hors connexion (phase 2)
+
+À faire valider par un juriste et, pour la qualification, par un professionnel du dispositif médical :
+
+- **Données de santé sur l'appareil.** L'écran « aujourd'hui et demain » (nom de médicament, dosage, heure) et la file d'actions sont gardés dans IndexedDB, **non chiffrée**, pour fonctionner hors connexion. Effacement à la déconnexion et au changement de compte ; reste lisible par quiconque utilise le téléphone déverrouillé. Faut-il un chiffrement local ou un code d'ouverture de l'application ?
+- **Notifications.** Le texte écran verrouillé et SMS est neutre. Les abonnements Web Push (adresse du service du navigateur et clés) sont des données personnelles : durée de conservation et information à prévoir.
+- **Photos de boîtes.** Données de santé : stockage privé, URL signées courtes, EXIF supprimé. Durée de conservation et suppression à la fermeture du compte à définir.
+- **Rôle de l'application.** Salissa enregistre ce que la personne déclare et rappelle des horaires qu'elle a elle-même saisis. Elle ne conseille ni dose, ni rattrapage, ni interaction. L'estimation « il reste environ N jours » et le pourcentage de prises confirmées sont des chiffres d'information : leur qualification éventuelle comme fonction médicale est à confirmer.
+- **Vocabulaire.** « Prise non confirmée » plutôt que « oubli » ; le message renvoie au médecin ou au pharmacien.
+- **Limites techniques à communiquer** : pas de rappel hors connexion, horloge de l'appareil non fiable, rappels non garantis (fournisseur de push, économie d'énergie du téléphone).

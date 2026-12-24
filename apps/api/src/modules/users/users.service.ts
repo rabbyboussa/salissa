@@ -121,4 +121,63 @@ export class UsersService {
       phoneMasked: maskPhone(this.encryption.decrypt(user.phoneEncrypted, PHONE_CONTEXT)),
     };
   }
+
+  /** Fuseau et réglages de rappel d'un patient ; nul si le compte n'est pas un patient. */
+  async getPatientProfile(userId: string, db: Db = this.prisma): Promise<PatientSettings | null> {
+    const profile = await db.patientProfile.findUnique({ where: { userId } });
+    return profile ? toSettings(profile) : null;
+  }
+
+  /** Fuseaux de plusieurs patients (génération des prises en lot). */
+  async timezonesOf(userIds: string[], db: Db = this.prisma): Promise<Map<string, string>> {
+    const rows = await db.patientProfile.findMany({
+      where: { userId: { in: userIds } },
+      select: { userId: true, timezone: true },
+    });
+    return new Map(rows.map((row) => [row.userId, row.timezone]));
+  }
+
+  async updateReminderSettings(
+    userId: string,
+    settings: Partial<Omit<PatientSettings, 'timezone'>>,
+  ): Promise<PatientSettings> {
+    const profile = await this.prisma.patientProfile.update({
+      where: { userId },
+      data: settings,
+    });
+    return toSettings(profile);
+  }
+
+  /** Numéro en clair, pour l'envoi d'un SMS. Ne jamais le journaliser. */
+  async getPhoneE164(userId: string): Promise<string | null> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { phoneEncrypted: true },
+    });
+    return user ? this.encryption.decrypt(user.phoneEncrypted, PHONE_CONTEXT) : null;
+  }
+}
+
+export interface PatientSettings {
+  timezone: string;
+  secondReminderAfterMin: number;
+  smsAfterMin: number;
+  missedAfterMin: number;
+  showNameInNotifications: boolean;
+}
+
+function toSettings(profile: {
+  timezone: string;
+  secondReminderAfterMin: number;
+  smsAfterMin: number;
+  missedAfterMin: number;
+  showNameInNotifications: boolean;
+}): PatientSettings {
+  return {
+    timezone: profile.timezone,
+    secondReminderAfterMin: profile.secondReminderAfterMin,
+    smsAfterMin: profile.smsAfterMin,
+    missedAfterMin: profile.missedAfterMin,
+    showNameInNotifications: profile.showNameInNotifications,
+  };
 }

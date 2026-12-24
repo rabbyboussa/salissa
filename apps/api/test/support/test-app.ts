@@ -51,10 +51,10 @@ export class TestClient {
   constructor(private readonly app: NestExpressApplication) {}
 
   async send(
-    method: 'get' | 'post' | 'put',
+    method: 'get' | 'post' | 'put' | 'patch' | 'delete',
     path: string,
     body?: unknown,
-    options: { csrf?: boolean; origin?: string } = {},
+    options: { csrf?: boolean; origin?: string; raw?: { data: Buffer; contentType: string } } = {},
   ): Promise<request.Response> {
     const csrf = options.csrf ?? true;
     if (method !== 'get' && csrf && !this.cookies.has('salissa_csrf')) {
@@ -67,7 +67,12 @@ export class TestClient {
       req.set('x-csrf-token', this.cookies.get('salissa_csrf')!);
     }
     if (options.origin) req.set('Origin', options.origin);
-    const response = await (body === undefined ? req : req.send(body as object));
+    if (options.raw) req.set('Content-Type', options.raw.contentType);
+    const response = await (options.raw
+      ? req.send(options.raw.data)
+      : body === undefined
+        ? req
+        : req.send(body as object));
     this.absorb(response);
     return response;
   }
@@ -76,6 +81,10 @@ export class TestClient {
   post = (path: string, body?: unknown, options?: { csrf?: boolean; origin?: string }) =>
     this.send('post', path, body ?? {}, options);
   put = (path: string, body?: unknown) => this.send('put', path, body ?? {});
+  patch = (path: string, body?: unknown) => this.send('patch', path, body ?? {});
+  delete = (path: string) => this.send('delete', path);
+  putRaw = (path: string, data: Buffer, contentType: string) =>
+    this.send('put', path, undefined, { raw: { data, contentType } });
 
   private absorb(response: request.Response): void {
     const header = response.headers['set-cookie'] as unknown as string[] | string | undefined;

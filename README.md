@@ -38,6 +38,14 @@ Six comptes fictifs (`06 000 00 01` à `06 000 00 06` : patient, deux aidants, p
 mot de passe commun affiché par la commande. Pharmacien et administrateur configurent leur second facteur à la
 première connexion.
 
+## Tester les traitements et les rappels
+
+Avec les comptes de démonstration (patient : `06 000 00 01`) : ajouter un médicament depuis « Traitement », l'heure
+choisie dans quelques minutes fait apparaître la carte « C'est l'heure » sur l'accueil. Les rappels viennent du worker
+(`pnpm --filter @salissa/api start:worker`) ; sans lui, rien n'est envoyé. Web Push : `PUSH_PROVIDER=webpush` avec
+une paire de clés VAPID (voir `.env.example`) ; par défaut les envois sont simulés. Test de bout en bout du hors
+connexion : `E2E_BASE_URL=http://localhost:5173 pnpm --filter @salissa/web test:e2e intakes --workers=1`.
+
 ## Vérifications
 
 ```bash

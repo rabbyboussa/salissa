@@ -25,6 +25,8 @@ export function configureApp(app: NestExpressApplication): void {
     }),
   );
   app.use(cookieParser(config.cookieSecret));
+  // Photos de boîtes : corps binaire brut, taille bornée ; le type réel est contrôlé après décodage.
+  app.useBodyParser('raw', { type: ['image/jpeg', 'image/png', 'image/webp'], limit: '6mb' });
   app.enableCors({
     origin: config.corsOrigins,
     credentials: true,

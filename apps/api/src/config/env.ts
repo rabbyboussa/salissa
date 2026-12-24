@@ -1,7 +1,9 @@
 import { z } from 'zod';
 
-/** Prestataires disponibles. Seule l'implémentation simulée existe en phase 0. */
+/** Prestataires disponibles. `mock` : simulé (refusé en production). */
 const providerKind = z.enum(['mock']);
+const pushKind = z.enum(['mock', 'webpush']);
+const storageKind = z.enum(['mock', 's3']);
 
 const csv = z.string().transform((value) =>
   value
@@ -46,14 +48,25 @@ const envSchema = z.object({
   DEFAULT_TIMEZONE: z.string().default('Africa/Brazzaville'),
   DEFAULT_CURRENCY: z.string().length(3).default('XAF'),
   SMS_PROVIDER: providerKind.default('mock'),
-  PUSH_PROVIDER: providerKind.default('mock'),
+  PUSH_PROVIDER: pushKind.default('mock'),
   PAYMENT_PROVIDER: providerKind.default('mock'),
-  STORAGE_PROVIDER: providerKind.default('mock'),
+  STORAGE_PROVIDER: storageKind.default('mock'),
   DELIVERY_PROVIDER: providerKind.default('mock'),
   S3_ENDPOINT: z.string().optional(),
   S3_BUCKET: z.string().optional(),
   S3_ACCESS_KEY: z.string().optional(),
   S3_SECRET_KEY: z.string().optional(),
+  S3_REGION: z.string().default('us-east-1'),
+  /** Vrai pour SeaweedFS / MinIO (adresse de la forme http://hôte/bucket). */
+  S3_FORCE_PATH_STYLE: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+  /** Clés VAPID du Web Push (publiques : envoyées au navigateur ; privée : reste ici). */
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  /** Contact du service d'envoi, `mailto:` ou `https:` (exigé par le protocole VAPID). */
+  VAPID_SUBJECT: z.string().optional(),
 });
 
 export type AppConfig = Readonly<{
@@ -87,11 +100,20 @@ export type AppConfig = Readonly<{
   defaultCurrency: string;
   providers: {
     sms: 'mock';
-    push: 'mock';
+    push: 'mock' | 'webpush';
     payment: 'mock';
-    storage: 'mock';
+    storage: 'mock' | 's3';
     delivery: 'mock';
   };
+  push: { vapid: { publicKey: string; privateKey: string; subject: string } | null };
+  s3: {
+    endpoint: string;
+    bucket: string;
+    accessKey: string;
+    secretKey: string;
+    region: string;
+    forcePathStyle: boolean;
+  } | null;
 }>;
 
 export class ConfigError extends Error {
@@ -123,6 +145,39 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     storage: e.STORAGE_PROVIDER,
     delivery: e.DELIVERY_PROVIDER,
   };
+
+  const problems: string[] = [];
+  const vapid =
+    e.VAPID_PUBLIC_KEY && e.VAPID_PRIVATE_KEY && e.VAPID_SUBJECT
+      ? { publicKey: e.VAPID_PUBLIC_KEY, privateKey: e.VAPID_PRIVATE_KEY, subject: e.VAPID_SUBJECT }
+      : null;
+  if (e.PUSH_PROVIDER === 'webpush' && !vapid) {
+    problems.push(
+      'PUSH_PROVIDER=webpush exige VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY et VAPID_SUBJECT',
+    );
+  }
+  if (vapid && !/^(mailto:|https:\/\/)/.test(vapid.subject)) {
+    problems.push('VAPID_SUBJECT doit commencer par mailto: ou https://');
+  }
+  const s3 =
+    e.S3_ENDPOINT && e.S3_BUCKET && e.S3_ACCESS_KEY && e.S3_SECRET_KEY
+      ? {
+          endpoint: e.S3_ENDPOINT,
+          bucket: e.S3_BUCKET,
+          accessKey: e.S3_ACCESS_KEY,
+          secretKey: e.S3_SECRET_KEY,
+          region: e.S3_REGION,
+          forcePathStyle: e.S3_FORCE_PATH_STYLE,
+        }
+      : null;
+  if (e.STORAGE_PROVIDER === 's3' && !s3) {
+    problems.push(
+      'STORAGE_PROVIDER=s3 exige S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY et S3_SECRET_KEY',
+    );
+  }
+  if (problems.length > 0) {
+    throw new ConfigError(`Configuration invalide :\n${problems.map((p) => `- ${p}`).join('\n')}`);
+  }
 
   if (isProduction) {
     const simulated = Object.entries(providers)
@@ -171,5 +226,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     defaultTimezone: e.DEFAULT_TIMEZONE,
     defaultCurrency: e.DEFAULT_CURRENCY,
     providers,
+    push: { vapid },
+    s3,
   };
 }

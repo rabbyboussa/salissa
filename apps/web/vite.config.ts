@@ -31,6 +31,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Réception des notifications (Web Push) : fichier statique chargé par le service worker.
+        importScripts: ['push-sw.js'],
         // Les appels API ne sont jamais mis en cache par le service worker :
         // le hors-ligne des données passera par IndexedDB (phase 2).
         navigateFallbackDenylist: [/^\/api\//, /^\/health\//],

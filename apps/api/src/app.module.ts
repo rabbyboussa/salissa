@@ -13,7 +13,12 @@ import { SecurityModule } from './common/security/security.module';
 import { AuthGuard } from './modules/auth/auth.guard';
 import { AuthModule } from './modules/auth/auth.module';
 import { CsrfGuard } from './modules/auth/csrf.guard';
+import { EventsModule } from './common/events/domain-events.service';
+import { OutboxModule } from './common/outbox/outbox.module';
 import { HealthModule } from './modules/health/health.module';
+import { IntakesModule } from './modules/intakes/intakes.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
+import { TreatmentsModule } from './modules/treatments/treatments.module';
 import { VersionController } from './modules/version.controller';
 
 @Module({
@@ -34,7 +39,12 @@ import { VersionController } from './modules/version.controller';
     QueueModule,
     ProvidersModule,
     SecurityModule,
+    EventsModule,
+    OutboxModule,
     AuthModule,
+    TreatmentsModule,
+    NotificationsModule,
+    IntakesModule,
     HealthModule,
   ],
   controllers: [VersionController],

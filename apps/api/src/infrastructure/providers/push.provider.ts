@@ -11,6 +11,12 @@ export interface SendPushInput {
   body: string;
 }
 
+export interface PushResult {
+  delivered: boolean;
+  /** Abonnement expiré ou révoqué côté navigateur : à supprimer. */
+  gone?: boolean;
+}
+
 export interface PushProvider {
-  send(input: SendPushInput): Promise<{ delivered: boolean }>;
+  send(input: SendPushInput): Promise<PushResult>;
 }
