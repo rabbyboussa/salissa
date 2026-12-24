@@ -1,0 +1,19 @@
+{
+  "name": "@salissa/config",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    "./eslint": "./eslint.mjs",
+    "./tsconfig.base.json": "./tsconfig.base.json"
+  },
+  "dependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "eslint-config-prettier": "10.2.0",
+    "eslint-plugin-vue": "10.14.0",
+    "globals": "17.15.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0"
+  }
+}

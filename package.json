@@ -1,0 +1,29 @@
+{
+  "name": "salissa",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "pnpm@11.1.2",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "lint": "pnpm -r --parallel run lint",
+    "typecheck": "pnpm -r run typecheck",
+    "test": "pnpm -r run test",
+    "build": "pnpm -r run build",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "audit:deps": "pnpm audit --audit-level=high --prod",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.{ts,vue,js,mjs,json,md,yaml,yml,css}": "prettier --write"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "husky": "9.1.7",
+    "lint-staged": "17.7.1",
+    "prettier": "3.10.3"
+  }
+}

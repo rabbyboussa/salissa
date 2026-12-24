@@ -1,0 +1,178 @@
+# Production : seuls les ports 80/443 sont exposés, tout le reste est sur un réseau interne.
+# Usage : docker compose -f compose.prod.yaml --env-file .env.prod up -d
+# NB : l'API refuse de démarrer tant que des prestataires simulés sont configurés (voir docs/exploitation.md).
+name: salissa-prod
+
+x-api-env: &api-env
+  NODE_ENV: production
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  DATABASE_URL: postgresql://salissa:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis}@postgres:5432/salissa
+  REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD requis}@redis:6379
+  APP_BASE_URL: https://${DOMAIN:?DOMAIN requis}
+  CORS_ORIGINS: https://${DOMAIN}
+  COOKIE_SECRET: ${COOKIE_SECRET:?COOKIE_SECRET requis}
+  SMS_PROVIDER: ${SMS_PROVIDER:-mock}
+  PUSH_PROVIDER: ${PUSH_PROVIDER:-mock}
+  PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-mock}
+  STORAGE_PROVIDER: ${STORAGE_PROVIDER:-mock}
+  DELIVERY_PROVIDER: ${DELIVERY_PROVIDER:-mock}
+
+x-api-image: &api-image
+  build:
+    context: .
+    dockerfile: docker/api.Dockerfile
+    target: runtime
+  image: salissa-api:${TAG:-local}
+
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN requis}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL requis}
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [edge, internal]
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits: { cpus: '0.5', memory: 256M }
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+      target: runtime
+    image: salissa-web:${TAG:-local}
+    restart: unless-stopped
+    networks: [internal]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    deploy:
+      resources:
+        limits: { cpus: '0.5', memory: 128M }
+
+  migrate:
+    # Exécutée une seule fois par déploiement, avant l'API.
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+      target: migrate
+    image: salissa-migrate:${TAG:-local}
+    environment: *api-env
+    networks: [internal]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  api:
+    <<: *api-image
+    restart: unless-stopped
+    environment: *api-env
+    networks: [internal]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits: { cpus: '1.0', memory: 512M }
+
+  worker:
+    <<: *api-image
+    command: ['node', 'dist/worker.js']
+    restart: unless-stopped
+    environment: *api-env
+    networks: [internal]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      # Contrôle limité : le processus tourne. Une sonde plus fine viendra avec les files métier.
+      test: ['CMD-SHELL', 'pidof node > /dev/null']
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits: { cpus: '0.5', memory: 384M }
+
+  postgres:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: salissa
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis}
+      POSTGRES_DB: salissa
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    networks: [internal]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U salissa -d salissa']
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: '1.0', memory: 1G }
+
+  redis:
+    image: redis:8.12-alpine
+    restart: unless-stopped
+    command:
+      [
+        'redis-server',
+        '--appendonly',
+        'yes',
+        '--requirepass',
+        '${REDIS_PASSWORD:?REDIS_PASSWORD requis}',
+      ]
+    volumes:
+      - redis_data:/data
+    networks: [internal]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: '0.5', memory: 256M }
+
+networks:
+  edge:
+  internal:
+    internal: true
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:

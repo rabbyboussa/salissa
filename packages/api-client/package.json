@@ -1,0 +1,17 @@
+{
+  "name": "@salissa/api-client",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@salissa/config": "workspace:*",
+    "eslint": "10.17.0",
+    "typescript": "6.0.3"
+  }
+}

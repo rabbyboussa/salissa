@@ -1,0 +1,26 @@
+import { Module } from '@nestjs/common';
+import { LoggerModule } from 'nestjs-pino';
+import { loggerParams } from './common/logger.config';
+import { APP_CONFIG, AppConfigModule, type AppConfig } from './config/config.module';
+import { PrismaModule } from './infrastructure/prisma/prisma.module';
+import { ProvidersModule } from './infrastructure/providers/providers.module';
+import { QueueModule } from './infrastructure/queue/queue.module';
+import { RedisModule } from './infrastructure/redis/redis.module';
+import { SystemProcessor } from './infrastructure/queue/system.processor';
+
+/** Point d'entrée des tâches de fond : mêmes infrastructures que l'API, sans HTTP. */
+@Module({
+  imports: [
+    AppConfigModule,
+    LoggerModule.forRootAsync({
+      inject: [APP_CONFIG],
+      useFactory: (config: AppConfig) => loggerParams(config),
+    }),
+    PrismaModule,
+    RedisModule,
+    QueueModule,
+    ProvidersModule,
+  ],
+  providers: [SystemProcessor],
+})
+export class WorkerModule {}

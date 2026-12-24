@@ -1,0 +1,20 @@
+// Phase 0 : schéma volontairement minimal. Les modèles métier arrivent avec leurs phases.
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Table technique clé/valeur (version du schéma, drapeaux d'exploitation).
+model AppMeta {
+  key       String   @id
+  value     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("app_meta")
+}

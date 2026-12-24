@@ -1,0 +1,39 @@
+{
+  "name": "@salissa/web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vue-tsc --noEmit -p tsconfig.app.json && vite build && node scripts/check-budget.mjs",
+    "lint": "eslint .",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
+    "test": "vitest run",
+    "budget": "node scripts/check-budget.mjs"
+  },
+  "dependencies": {
+    "@tanstack/vue-query": "5.108.9",
+    "pinia": "4.1.1",
+    "vue": "3.5.48",
+    "vue-i18n": "11.5.3",
+    "vue-router": "5.7.6"
+  },
+  "devDependencies": {
+    "@salissa/config": "workspace:*",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "26.6.12",
+    "globals": "17.15.1",
+    "@vitejs/plugin-vue": "6.1.2",
+    "@vue/test-utils": "2.6.0",
+    "eslint": "10.17.0",
+    "jsdom": "31.3.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "vite": "8.4.5",
+    "vite-plugin-pwa": "2.0.0",
+    "vitest": "5.1.2",
+    "vue-tsc": "3.4.4",
+    "workbox-build": "7.4.1",
+    "workbox-window": "7.4.1"
+  }
+}

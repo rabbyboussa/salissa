@@ -1,0 +1,15 @@
+packages:
+  - apps/*
+  - packages/*
+allowBuilds:
+  '@prisma/engines': true
+  '@scarf/scarf': false
+  '@swc/core': true
+  msgpackr-extract: true
+  prisma: true
+  vue-demi: true
+# Correctifs de sécurité forcés sur des dépendances transitives de la CLI Prisma
+# (avis GHSA-7589-6fvf-x4pw et GHSA-f763-mv98-7rv9). À retirer quand Prisma les relèvera.
+overrides:
+  effect: '^3.22.1'
+  mysql2: '^3.24.7'

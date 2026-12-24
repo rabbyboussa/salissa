@@ -1,0 +1,17 @@
+**/node_modules
+**/dist
+**/dist-worker
+**/coverage
+.git
+.github
+.env
+.env.*
+!.env.example
+docs
+*.md
+!pnpm-workspace.yaml
+apps/api/src/generated
+.vscode
+.idea
+**/.DS_Store
+**/*.log

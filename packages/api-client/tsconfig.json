@@ -1,0 +1,10 @@
+{
+  "extends": "@salissa/config/tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023", "DOM"],
+    "noEmit": true
+  },
+  "include": ["src"]
+}
