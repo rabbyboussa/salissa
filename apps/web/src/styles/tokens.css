@@ -1,0 +1,46 @@
+/*
+ * Design tokens de Salissa : source unique des couleurs.
+ * Les rapports de contraste de chaque paire sont vérifiés par shared/utils/contrast.spec.ts
+ * (texte principal ≥ 7:1, autre texte ≥ 4,5:1, bordures et focus ≥ 3:1).
+ * Le rouge (--c-danger*) est réservé aux urgences et aux erreurs.
+ */
+:root,
+:root[data-theme='light'] {
+  --c-paper: #faf6ef;
+  --c-surface: #ffffff;
+  --c-ink: #1b2827;
+  --c-muted: #44524f;
+  --c-primary: #1b5955;
+  --c-on-primary: #ffffff;
+  --c-accent: #8a3b1b;
+  --c-border: #6b7a77;
+  --c-focus: #0b4f9e;
+  --c-info-bg: #e4f1f0;
+  --c-danger: #a31318;
+  --c-danger-bg: #fdedec;
+  --c-success: #1a6334;
+  --c-success-bg: #e8f4ec;
+  --c-warn: #7a4a00;
+  --c-warn-bg: #fff3d6;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --c-paper: #111918;
+  --c-surface: #1a2423;
+  --c-ink: #f3efe7;
+  --c-muted: #bcc8c5;
+  --c-primary: #7ed3cb;
+  --c-on-primary: #0c1e1c;
+  --c-accent: #f0a27e;
+  --c-border: #8a9895;
+  --c-focus: #8cc2ff;
+  --c-info-bg: #173231;
+  --c-danger: #ff9a96;
+  --c-danger-bg: #3a1c1c;
+  --c-success: #82d69b;
+  --c-success-bg: #17301f;
+  --c-warn: #f2c25b;
+  --c-warn-bg: #352a0e;
+  color-scheme: dark;
+}

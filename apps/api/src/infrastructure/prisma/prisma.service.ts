@@ -6,7 +6,15 @@ import { APP_CONFIG, type AppConfig } from '../../config/config.module';
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleDestroy {
   constructor(@Inject(APP_CONFIG) config: AppConfig) {
-    super({ adapter: new PrismaPg({ connectionString: config.databaseUrl }) });
+    super({
+      adapter: new PrismaPg({
+        connectionString: config.databaseUrl,
+        // Les connexions inactives sont recyclées vite : un proxy ou un pare-feu
+        // peut les couper, et une connexion morte ferait échouer la requête suivante.
+        idleTimeoutMillis: 5_000,
+        keepAlive: true,
+      }),
+    });
   }
 
   /** Vérifie que la base répond. Utilisé par /health/ready. */

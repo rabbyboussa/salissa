@@ -7,7 +7,7 @@
     "moduleResolution": "bundler",
     "jsx": "preserve",
     "noEmit": true,
-    "types": ["vite/client", "vite-plugin-pwa/client"],
+    "types": ["vite/client", "vite-plugin-pwa/client", "node"],
     "paths": { "@/*": ["./src/*"] }
   },
   "include": ["src/**/*", "src/**/*.vue", "test/**/*"]

@@ -2,9 +2,10 @@
   "extends": "@salissa/config/tsconfig.base.json",
   "compilerOptions": {
     "module": "ESNext",
+    "lib": ["ES2023", "DOM"],
     "moduleResolution": "bundler",
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["vite.config.ts", "vitest.config.ts"]
+  "include": ["vite.config.ts", "vitest.config.ts", "playwright.config.ts", "e2e/**/*"]
 }

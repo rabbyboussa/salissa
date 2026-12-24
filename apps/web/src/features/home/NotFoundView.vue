@@ -9,7 +9,7 @@ const { t } = useI18n();
     <h1 class="text-3xl font-bold">{{ t('notFound.title') }}</h1>
     <RouterLink
       to="/"
-      class="inline-flex min-h-16 items-center justify-center rounded-xl bg-primary px-6 text-lg font-semibold text-primary-ink"
+      class="inline-flex min-h-16 items-center justify-center rounded-control bg-primary px-6 text-lg font-bold text-on-primary"
     >
       {{ t('notFound.back') }}
     </RouterLink>

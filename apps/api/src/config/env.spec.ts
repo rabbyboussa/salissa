@@ -6,6 +6,10 @@ const base = {
   REDIS_URL: 'redis://localhost:6379',
   APP_BASE_URL: 'http://localhost:8080',
   COOKIE_SECRET: 'x'.repeat(32),
+  JWT_SECRET: 'j'.repeat(32),
+  CREDENTIAL_PEPPER: 'p'.repeat(32),
+  BLIND_INDEX_KEY: 'b'.repeat(32),
+  FIELD_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
 };
 
 describe('loadConfig', () => {
@@ -33,6 +37,12 @@ describe('loadConfig', () => {
       expect((error as Error).message).toContain('COOKIE_SECRET');
       expect((error as Error).message).not.toContain(secret);
     }
+  });
+
+  it('refuse une clé de chiffrement qui ne fait pas 32 octets', () => {
+    expect(() =>
+      loadConfig({ ...base, FIELD_ENCRYPTION_KEY: Buffer.alloc(16).toString('base64') }),
+    ).toThrow(/FIELD_ENCRYPTION_KEY/);
   });
 
   it('refuse une base de données absente', () => {

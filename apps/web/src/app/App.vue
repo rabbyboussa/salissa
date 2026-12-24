@@ -7,7 +7,7 @@ const { t } = useI18n();
 <template>
   <a
     href="#contenu"
-    class="absolute -top-20 left-2 z-10 rounded bg-primary px-4 py-3 text-primary-ink focus:top-2"
+    class="absolute -top-20 left-2 z-10 rounded bg-primary px-4 py-3 text-on-primary focus:top-2"
   >
     {{ t('app.skipToContent') }}
   </a>

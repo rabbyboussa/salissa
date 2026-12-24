@@ -10,6 +10,10 @@ x-api-env: &api-env
   APP_BASE_URL: http://localhost:5173
   CORS_ORIGINS: http://localhost:5173
   COOKIE_SECRET: dev-only-cookie-secret-change-me-0123456789
+  JWT_SECRET: dev-only-jwt-secret-change-me-0123456789abcdef
+  CREDENTIAL_PEPPER: dev-only-credential-pepper-change-me-0123456789
+  BLIND_INDEX_KEY: dev-only-blind-index-key-change-me-0123456789
+  FIELD_ENCRYPTION_KEY: c2FsaXNzYS1kZXYtZmllbGQtZW5jcnlwdGlvbi1rZXk=
   S3_ENDPOINT: http://s3:8333
   S3_BUCKET: salissa-dev
   S3_ACCESS_KEY: dev

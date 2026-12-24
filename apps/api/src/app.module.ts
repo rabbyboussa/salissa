@@ -9,6 +9,10 @@ import { PrismaModule } from './infrastructure/prisma/prisma.module';
 import { ProvidersModule } from './infrastructure/providers/providers.module';
 import { QueueModule } from './infrastructure/queue/queue.module';
 import { RedisModule } from './infrastructure/redis/redis.module';
+import { SecurityModule } from './common/security/security.module';
+import { AuthGuard } from './modules/auth/auth.guard';
+import { AuthModule } from './modules/auth/auth.module';
+import { CsrfGuard } from './modules/auth/csrf.guard';
 import { HealthModule } from './modules/health/health.module';
 import { VersionController } from './modules/version.controller';
 
@@ -29,11 +33,16 @@ import { VersionController } from './modules/version.controller';
     RedisModule,
     QueueModule,
     ProvidersModule,
+    SecurityModule,
+    AuthModule,
     HealthModule,
   ],
   controllers: [VersionController],
   providers: [
+    // Ordre d'exécution : limite de débit, puis CSRF, puis session (refus par défaut).
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: CsrfGuard },
+    { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
   ],
 })

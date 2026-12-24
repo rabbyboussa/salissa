@@ -29,6 +29,7 @@ export interface ProblemDetails {
   instance: string;
   requestId?: string;
   errors?: string[];
+  retryAfterSeconds?: number;
 }
 
 /** Toutes les erreurs sortent en application/problem+json (RFC 9457), sans fuite interne. */
@@ -46,13 +47,19 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     let code = 'internal_error';
     let detail: string | undefined;
     let errors: string[] | undefined;
+    let retryAfterSeconds: number | undefined;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
       code = STATUS_CODES[status] ?? `http_${status}`;
       const body = exception.getResponse();
       if (typeof body === 'object' && body !== null) {
-        const payload = body as { message?: string | string[]; code?: string };
+        const payload = body as {
+          message?: string | string[];
+          code?: string;
+          retryAfterSeconds?: number;
+        };
+        retryAfterSeconds = payload.retryAfterSeconds;
         if (payload.code) code = payload.code;
         if (Array.isArray(payload.message)) {
           code = 'validation_failed';
@@ -76,9 +83,11 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       instance: request.originalUrl.split('?')[0] ?? request.path,
       ...(status < 500 && detail ? { detail } : {}),
       ...(errors ? { errors } : {}),
+      ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
       ...(requestId ? { requestId } : {}),
     };
 
+    if (retryAfterSeconds) response.setHeader('Retry-After', String(retryAfterSeconds));
     response.status(status).type('application/problem+json').send(problem);
   }
 }

@@ -10,6 +10,13 @@ const csv = z.string().transform((value) =>
     .filter((item) => item.length > 0),
 );
 
+const base64Key32 = z
+  .string()
+  .refine(
+    (value) => Buffer.from(value, 'base64').length === 32,
+    'doit être une clé de 32 octets en base64',
+  );
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
@@ -19,6 +26,21 @@ const envSchema = z.object({
   APP_BASE_URL: z.url(),
   CORS_ORIGINS: csv.default([]),
   COOKIE_SECRET: z.string().min(32, 'COOKIE_SECRET doit contenir au moins 32 caractères'),
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET doit contenir au moins 32 caractères'),
+  CREDENTIAL_PEPPER: z.string().min(32, 'CREDENTIAL_PEPPER doit contenir au moins 32 caractères'),
+  BLIND_INDEX_KEY: z.string().min(32, 'BLIND_INDEX_KEY doit contenir au moins 32 caractères'),
+  FIELD_ENCRYPTION_KEY: base64Key32,
+  FIELD_ENCRYPTION_KEY_PREVIOUS: base64Key32.optional(),
+  DEFAULT_COUNTRY_CALLING_CODE: z
+    .string()
+    .regex(/^\d{1,3}$/)
+    .default('242'),
+  ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
+  REFRESH_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  PRIVILEGED_SESSION_TTL_HOURS: z.coerce.number().int().positive().default(12),
+  CODE_TTL_SECONDS: z.coerce.number().int().positive().default(600),
+  CODE_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
+  CODE_RESEND_SECONDS: z.coerce.number().int().nonnegative().default(60),
   RATE_LIMIT_TTL_MS: z.coerce.number().int().positive().default(60_000),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
   DEFAULT_TIMEZONE: z.string().default('Africa/Brazzaville'),
@@ -44,6 +66,22 @@ export type AppConfig = Readonly<{
   appBaseUrl: string;
   corsOrigins: string[];
   cookieSecret: string;
+  secrets: {
+    jwt: string;
+    credentialPepper: string;
+    blindIndexKey: string;
+    fieldEncryptionKey: Buffer;
+    fieldEncryptionKeyPrevious?: Buffer;
+  };
+  countryCallingCode: string;
+  auth: {
+    accessTokenTtlSeconds: number;
+    refreshTtlDays: number;
+    privilegedSessionTtlHours: number;
+    codeTtlSeconds: number;
+    codeMaxAttempts: number;
+    codeResendSeconds: number;
+  };
   rateLimit: { ttlMs: number; max: number };
   defaultTimezone: string;
   defaultCurrency: string;
@@ -111,6 +149,24 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     appBaseUrl: e.APP_BASE_URL,
     corsOrigins: e.CORS_ORIGINS,
     cookieSecret: e.COOKIE_SECRET,
+    secrets: {
+      jwt: e.JWT_SECRET,
+      credentialPepper: e.CREDENTIAL_PEPPER,
+      blindIndexKey: e.BLIND_INDEX_KEY,
+      fieldEncryptionKey: Buffer.from(e.FIELD_ENCRYPTION_KEY, 'base64'),
+      ...(e.FIELD_ENCRYPTION_KEY_PREVIOUS
+        ? { fieldEncryptionKeyPrevious: Buffer.from(e.FIELD_ENCRYPTION_KEY_PREVIOUS, 'base64') }
+        : {}),
+    },
+    countryCallingCode: e.DEFAULT_COUNTRY_CALLING_CODE,
+    auth: {
+      accessTokenTtlSeconds: e.ACCESS_TOKEN_TTL_SECONDS,
+      refreshTtlDays: e.REFRESH_TTL_DAYS,
+      privilegedSessionTtlHours: e.PRIVILEGED_SESSION_TTL_HOURS,
+      codeTtlSeconds: e.CODE_TTL_SECONDS,
+      codeMaxAttempts: e.CODE_MAX_ATTEMPTS,
+      codeResendSeconds: e.CODE_RESEND_SECONDS,
+    },
     rateLimit: { ttlMs: e.RATE_LIMIT_TTL_MS, max: e.RATE_LIMIT_MAX },
     defaultTimezone: e.DEFAULT_TIMEZONE,
     defaultCurrency: e.DEFAULT_CURRENCY,

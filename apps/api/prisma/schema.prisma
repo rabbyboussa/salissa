@@ -1,4 +1,5 @@
-// Phase 0 : schéma volontairement minimal. Les modèles métier arrivent avec leurs phases.
+// Phase 1 : comptes, appareils, sessions, consentements, double authentification.
+// Les contraintes que Prisma n'exprime pas (CHECK) sont ajoutées à la main dans les migrations.
 generator client {
   provider     = "prisma-client"
   output       = "../src/generated/prisma"
@@ -9,6 +10,57 @@ datasource db {
   provider = "postgresql"
 }
 
+enum UserStatus {
+  /// Compte préparé par un proche : le patient ne l'a pas encore confirmé avec le code reçu sur son téléphone.
+  PENDING_CONFIRMATION
+  ACTIVE
+  DISABLED
+
+  @@map("user_status")
+}
+
+enum RoleName {
+  PATIENT
+  CAREGIVER
+  PHARMACIST
+  COURIER
+  HEALTH_EDITOR
+  ADMIN
+
+  @@map("role_name")
+}
+
+enum CredentialType {
+  PASSWORD
+  PIN
+
+  @@map("credential_type")
+}
+
+enum VerificationPurpose {
+  PHONE_VERIFY
+  ASSISTED_CONFIRM
+
+  @@map("verification_purpose")
+}
+
+enum ConsentType {
+  HEALTH_DATA
+  NOTIFICATIONS
+  CAREGIVER_SHARING
+
+  @@map("consent_type")
+}
+
+enum AssistedStatus {
+  PENDING
+  CONFIRMED
+  EXPIRED
+  CANCELLED
+
+  @@map("assisted_status")
+}
+
 /// Table technique clé/valeur (version du schéma, drapeaux d'exploitation).
 model AppMeta {
   key       String   @id
@@ -17,4 +69,193 @@ model AppMeta {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("app_meta")
+}
+
+model User {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+
+  /// Numéro E.164 chiffré (AES-256-GCM, clé hors base). Jamais lu pour une recherche.
+  phoneEncrypted String @map("phone_encrypted")
+  /// HMAC-SHA-256 du numéro normalisé : sert à chercher et à garantir l'unicité sans stocker le numéro en clair.
+  phoneHash      String @unique @map("phone_hash")
+
+  firstName String  @map("first_name")
+  lastName  String? @map("last_name")
+  locale    String  @default("fr")
+
+  status         UserStatus      @default(ACTIVE)
+  credentialType CredentialType? @map("credential_type")
+  /// Argon2id (avec poivre). Nul tant que le compte assisté n'est pas confirmé.
+  credentialHash String?         @map("credential_hash")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  roles                     UserRole[]
+  devices                   Device[]
+  sessions                  Session[]
+  consents                  Consent[]
+  patientProfile            PatientProfile?
+  totpCredential            TotpCredential?
+  recoveryCodes             RecoveryCode[]
+  verificationCodes         VerificationCode[]
+  assistedAsPatient         AssistedRegistration?  @relation("AssistedPatient")
+  assistedRegistrationsMade AssistedRegistration[] @relation("AssistedCreator")
+
+  @@map("users")
+}
+
+model UserRole {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  role      RoleName
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, role])
+  @@map("user_roles")
+}
+
+model PatientProfile {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @unique @map("user_id") @db.Uuid
+  /// Fuseau IANA du patient : les horaires de prise sont stockés en heure locale + ce fuseau.
+  timezone  String   @default("Africa/Brazzaville")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("patient_profiles")
+}
+
+/// Appareil connu d'un utilisateur. Un PIN n'est accepté que sur un appareil vérifié par SMS.
+model Device {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  /// SHA-256 du jeton d'appareil (cookie HttpOnly) : le jeton lui-même n'est jamais stocké.
+  tokenHash  String    @unique @map("token_hash")
+  verifiedAt DateTime? @map("verified_at") @db.Timestamptz(6)
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions Session[]
+
+  @@index([userId])
+  @@map("devices")
+}
+
+model Session {
+  id       String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId   String  @map("user_id") @db.Uuid
+  deviceId String? @map("device_id") @db.Uuid
+
+  /// SHA-256 du jeton de rafraîchissement courant (rotatif : un nouveau à chaque rafraîchissement).
+  refreshTokenHash     String    @unique @map("refresh_token_hash")
+  /// Jeton précédent : s'il est présenté de nouveau, c'est un rejeu et toute la session est révoquée.
+  prevRefreshTokenHash String?   @map("prev_refresh_token_hash")
+  expiresAt            DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt            DateTime? @map("revoked_at") @db.Timestamptz(6)
+  /// Date de la double authentification réussie (nul si le rôle ne l'exige pas).
+  mfaVerifiedAt        DateTime? @map("mfa_verified_at") @db.Timestamptz(6)
+  /// FULL = accès normal ; ENROLL_TOTP = accès limité à l'inscription de la double authentification.
+  scope                String    @default("FULL")
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device Device? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@index([prevRefreshTokenHash])
+  @@map("sessions")
+}
+
+/// Codes SMS à usage unique, stockés hachés.
+model VerificationCode {
+  id         String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  phoneHash  String              @map("phone_hash")
+  userId     String?             @map("user_id") @db.Uuid
+  purpose    VerificationPurpose
+  codeHash   String              @map("code_hash")
+  attempts   Int                 @default(0)
+  expiresAt  DateTime            @map("expires_at") @db.Timestamptz(6)
+  consumedAt DateTime?           @map("consumed_at") @db.Timestamptz(6)
+  createdAt  DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([phoneHash, purpose, createdAt])
+  @@map("verification_codes")
+}
+
+/// Journal des consentements : on n'écrase jamais, on ajoute. La valeur en vigueur est la plus récente.
+model Consent {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String      @map("user_id") @db.Uuid
+  type        ConsentType
+  granted     Boolean
+  /// Version du texte présenté à l'utilisateur au moment du choix.
+  textVersion String      @map("text_version")
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type, createdAt(sort: Desc)])
+  @@map("consents")
+}
+
+model TotpCredential {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String    @unique @map("user_id") @db.Uuid
+  secretEncrypted String    @map("secret_encrypted")
+  confirmedAt     DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  /// Dernier pas de temps accepté : un même code ne peut pas servir deux fois.
+  lastUsedStep    BigInt?   @map("last_used_step")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("totp_credentials")
+}
+
+model RecoveryCode {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash")
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("recovery_codes")
+}
+
+/// Inscription assistée : un proche prépare le compte, le patient le confirme sur son propre téléphone.
+/// Le lien de suivi proche-patient (permissions) est créé en phase 3.
+model AssistedRegistration {
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdByUserId String         @map("created_by_user_id") @db.Uuid
+  patientUserId   String         @unique @map("patient_user_id") @db.Uuid
+  status          AssistedStatus @default(PENDING)
+  expiresAt       DateTime       @map("expires_at") @db.Timestamptz(6)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  createdBy User @relation("AssistedCreator", fields: [createdByUserId], references: [id], onDelete: Cascade)
+  patient   User @relation("AssistedPatient", fields: [patientUserId], references: [id], onDelete: Cascade)
+
+  @@index([createdByUserId])
+  @@map("assisted_registrations")
 }

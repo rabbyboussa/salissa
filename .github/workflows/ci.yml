@@ -34,6 +34,10 @@ jobs:
         run: pnpm test
       - name: Build (inclut le budget JS du front)
         run: pnpm build
+      - name: Navigateur pour les tests bout en bout
+        run: pnpm --filter @salissa/web exec playwright install --with-deps chromium
+      - name: Tests bout en bout et accessibilité (Playwright + axe)
+        run: pnpm --filter @salissa/web test:e2e
 
   security:
     name: Analyse de sécurité

@@ -12,6 +12,10 @@ process.env['DATABASE_URL'] = 'postgresql://u:p@localhost:5432/db';
 process.env['REDIS_URL'] = 'redis://localhost:6379';
 process.env['APP_BASE_URL'] = 'http://localhost:8080';
 process.env['COOKIE_SECRET'] = 'x'.repeat(32);
+process.env['JWT_SECRET'] = 'j'.repeat(32);
+process.env['CREDENTIAL_PEPPER'] = 'p'.repeat(32);
+process.env['BLIND_INDEX_KEY'] = 'b'.repeat(32);
+process.env['FIELD_ENCRYPTION_KEY'] = Buffer.alloc(32, 1).toString('base64');
 process.env['LOG_LEVEL'] = 'silent';
 
 describe('API (santé, erreurs, en-têtes)', () => {

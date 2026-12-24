@@ -24,6 +24,20 @@ docker compose up --build
 Aucune variable à définir : les valeurs de développement sont dans `compose.yaml`.
 Après un changement de dépendances : `docker compose build && docker compose down -v`.
 
+## Comptes de démonstration et SMS simulé
+
+Tant qu'aucun prestataire SMS n'est branché, les SMS sont simulés : le dernier code envoyé à un numéro se lit
+sur `GET /api/v1/dev/last-sms?phone=…` (inexistant en production, où l'API refuse de démarrer avec un SMS simulé).
+
+```bash
+pnpm --filter @salissa/api build && pnpm --filter @salissa/api seed   # comptes fictifs, refusé en production
+```
+
+À lancer depuis la racine, avec les variables de `compose.yaml` pointant vers une base joignable (ou dans le conteneur `api`).
+Six comptes fictifs (`06 000 00 01` à `06 000 00 06` : patient, deux aidants, pharmacien, livreur, administrateur),
+mot de passe commun affiché par la commande. Pharmacien et administrateur configurent leur second facteur à la
+première connexion.
+
 ## Vérifications
 
 ```bash
@@ -33,13 +47,22 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 `pnpm build` inclut le contrôle du budget JavaScript (< 200 Ko compressé).
 
+Les tests d'intégration de l'API démarrent PostgreSQL et Redis jetables (Testcontainers : Docker requis).
+Les parcours d'authentification de bout en bout (Playwright) ont besoin de la pile lancée, sur l'origine
+autorisée par l'API ; sans `E2E_BASE_URL` ils sont ignorés :
+
+```bash
+docker compose up -d --wait
+E2E_BASE_URL=http://localhost:5173 pnpm --filter @salissa/web test:e2e auth
+```
+
 ## Structure
 
 ```
 apps/api         API NestJS + worker BullMQ (Prisma, PostgreSQL, Redis)
 apps/web         PWA Vue 3
 packages/config  ESLint et tsconfig partagés
-packages/api-client  client TypeScript (généré depuis OpenAPI dès la phase 1)
+packages/api-client  squelette ; la génération depuis OpenAPI n'est pas faite (le web a son client dans src/shared/api)
 docker/          Dockerfiles, Caddyfile
 docs/            architecture, ADR, exploitation, conformité
 scripts/         sauvegarde et restauration PostgreSQL

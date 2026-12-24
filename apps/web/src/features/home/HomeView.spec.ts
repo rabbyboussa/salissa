@@ -1,11 +1,17 @@
 import { VueQueryPlugin } from '@tanstack/vue-query';
-import { flushPromises, mount } from '@vue/test-utils';
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils';
+import { createPinia } from 'pinia';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppI18n } from '@/locales';
 import HomeView from './HomeView.vue';
 
 function mountHome() {
-  return mount(HomeView, { global: { plugins: [createAppI18n(), VueQueryPlugin] } });
+  return mount(HomeView, {
+    global: {
+      plugins: [createAppI18n(), VueQueryPlugin, createPinia()],
+      stubs: { RouterLink: RouterLinkStub },
+    },
+  });
 }
 
 describe('HomeView', () => {

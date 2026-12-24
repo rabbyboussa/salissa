@@ -34,7 +34,9 @@ export function createConfig(options) {
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       'no-console': 'error',
-      ...(options.vue ? { 'vue/multi-word-component-names': 'off' } : {}),
+      ...(options.vue
+        ? { 'vue/multi-word-component-names': 'off', 'vue/require-default-prop': 'off' }
+        : {}),
     },
   });
   configs.push(prettier);

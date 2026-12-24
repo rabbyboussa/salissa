@@ -48,3 +48,15 @@
 ## 7. Accessibilité
 
 - Existence d'exigences légales locales d'accessibilité numérique (l'objectif technique est WCAG 2.2 AA).
+
+## 8. Comptes et consentements (phase 1)
+
+À faire valider par un juriste ; rien ici ne vaut conformité.
+
+- **Texte des consentements** (`CONSENT_TEXT_VERSION` dans `apps/api/src/modules/consents/consents.service.ts`) : les trois libellés affichés à l'inscription (données de santé, rappels, partage avec les proches) sont des **propositions de rédaction**, non validées. Chaque consentement enregistre la version du texte affichée.
+- **Base légale et consentement explicite** au traitement de données de santé : forme exigée, âge minimal, représentation d'un mineur ou d'un majeur protégé.
+- **Inscription assistée** : un aidant déclenche l'envoi d'un SMS au numéro d'un proche avant que ce dernier ait consenti. Vérifier que cet envoi, limité au prénom et au numéro saisis par l'aidant, est acceptable ; le compte reste inactif tant que le proche n'a pas lui-même validé le code et donné son accord.
+- **Numéro de téléphone** : stocké chiffré et indexé par empreinte ; localisation des données, durée de conservation, droit d'accès, de rectification et de suppression (la suppression du compte retire le consentement aux données de santé : procédure à définir).
+- **Format du numéro congolais** (+242, 9 chiffres) : à confirmer avec l'opérateur ou le prestataire SMS.
+- **Journaux de sécurité** (échecs de connexion, limites) : durée de conservation et information des utilisateurs.
+- **Sessions et appareils** : cookie d'appareil de confiance (30 jours) ; information et recueil éventuel du consentement pour ce traceur strictement nécessaire.

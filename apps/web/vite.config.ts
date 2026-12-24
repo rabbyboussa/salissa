@@ -40,6 +40,12 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: {
     port: 5173,
+    // Dans Docker (volume monté depuis Windows) : surveillance par sondage, limitée au code source.
+    watch: {
+      usePolling: process.env['CHOKIDAR_USEPOLLING'] === 'true',
+      interval: 500,
+      ignored: ['**/node_modules/**', '**/dist/**', '**/e2e/**', '**/test-results/**'],
+    },
     proxy: {
       '/api': { target: apiTarget, changeOrigin: true },
       '/health': { target: apiTarget, changeOrigin: true },

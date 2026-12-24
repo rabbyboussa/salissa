@@ -1,31 +1,47 @@
 @import 'tailwindcss';
+@import './fonts.css';
+@import './tokens.css';
 
-/* Design tokens (phase 0 : base minimale ; la palette définitive est validée en phase 1). */
-@theme {
-  --color-paper: #faf6ef;
-  --color-ink: #1d2a29;
-  --color-primary: #1f5f5b;
-  --color-primary-ink: #ffffff;
-  --color-muted: #4a5958;
-  --color-danger: #a4161a;
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+/* Les classes Tailwind lisent les variables ci-dessus : le thème change sans recompiler. */
+@theme inline {
+  --color-paper: var(--c-paper);
+  --color-surface: var(--c-surface);
+  --color-ink: var(--c-ink);
+  --color-muted: var(--c-muted);
+  --color-primary: var(--c-primary);
+  --color-on-primary: var(--c-on-primary);
+  --color-accent: var(--c-accent);
+  --color-line: var(--c-border);
+  --color-focus: var(--c-focus);
+  --color-info-bg: var(--c-info-bg);
+  --color-danger: var(--c-danger);
+  --color-danger-bg: var(--c-danger-bg);
+  --color-success: var(--c-success);
+  --color-success-bg: var(--c-success-bg);
+  --color-warn: var(--c-warn);
+  --color-warn-bg: var(--c-warn-bg);
+  --font-sans: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --radius-card: 1rem;
+  --radius-control: 0.75rem;
 }
 
 html {
-  /* Texte courant de 18 px minimum ; le réglage de taille agit sur ce pourcentage. */
+  /* Texte courant de 18 px minimum ; le réglage de taille agit sur ce facteur. */
   font-size: calc(18px * var(--text-scale, 1));
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
+  overflow-wrap: break-word;
   margin: 0;
-  background: var(--color-paper);
-  color: var(--color-ink);
+  background: var(--c-paper);
+  color: var(--c-ink);
   font-family: var(--font-sans);
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-primary);
+  outline: 3px solid var(--c-focus);
   outline-offset: 3px;
 }
 
@@ -34,6 +50,8 @@ body {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
