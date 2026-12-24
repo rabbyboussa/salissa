@@ -13,3 +13,9 @@ allowBuilds:
 overrides:
   effect: '^3.22.1'
   mysql2: '^3.24.7'
+  # Avis glob / minimatch (outils de test et de PWA uniquement) : versions corrigées, ciblées par parent
+  # pour ne pas casser les autres paquets qui dépendent d'une version majeure plus ancienne.
+  workbox-build>glob: ^14.0.6
+  js-beautify>glob: ^14.0.6
+  js-beautify>minimatch: ^11.0.8
+  editorconfig>minimatch: ^11.0.8
