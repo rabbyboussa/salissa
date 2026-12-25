@@ -4,10 +4,21 @@ import { MockSmsProvider } from '../../src/infrastructure/providers/mock.provide
 import { SMS_PROVIDER } from '../../src/infrastructure/providers/sms.provider';
 import { TestClient } from './test-app';
 
-let counter = 0;
+const used = new Set<string>();
 
-/** Numéro congolais fictif, unique par appel (9 chiffres après +242). */
-export const newPhone = (): string => `06${String(3_000_000 + ++counter * 7717).padStart(7, '0')}`;
+/**
+ * Numéro congolais fictif (9 chiffres après +242), unique dans toute la série : les fichiers
+ * partagent la même base, un compteur par fichier ferait donc des doublons. Hors numéros de démo.
+ */
+export const newPhone = (): string => {
+  for (;;) {
+    const phone = `06${String(1_000_000 + Math.floor(Math.random() * 9_000_000))}`;
+    if (!used.has(phone)) {
+      used.add(phone);
+      return phone;
+    }
+  }
+};
 
 export function lastCode(app: NestExpressApplication, phone: string): string {
   const sms = app.get<MockSmsProvider>(SMS_PROVIDER);
