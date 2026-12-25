@@ -280,6 +280,9 @@ const statusKey = (intake: Intake) =>
                   <span class="block text-muted"
                     >{{ intake.dosageText }} · {{ mealLabel(intake) }}</span
                   >
+                  <span v-if="intake.declaredByCaregiver" class="block font-bold">{{
+                    t('care.home.declaredByCaregiver')
+                  }}</span>
                 </span>
                 <span
                   class="flex items-center gap-1 font-bold"

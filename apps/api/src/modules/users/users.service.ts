@@ -148,6 +148,21 @@ export class UsersService {
     return toSettings(profile);
   }
 
+  /** Prénoms de plusieurs utilisateurs (affichage entre proches : jamais de numéro). */
+  async firstNames(userIds: string[]): Promise<Map<string, string>> {
+    const rows = await this.prisma.user.findMany({
+      where: { id: { in: userIds } },
+      select: { id: true, firstName: true },
+    });
+    return new Map(rows.map((row) => [row.id, row.firstName]));
+  }
+
+  /** Rôles d'un compte (ex. : seul un compte « proche » peut être invité comme proche). */
+  async rolesOf(userId: string): Promise<RoleName[]> {
+    const rows = await this.prisma.userRole.findMany({ where: { userId }, select: { role: true } });
+    return rows.map((row) => row.role);
+  }
+
   /** Numéro en clair, pour l'envoi d'un SMS. Ne jamais le journaliser. */
   async getPhoneE164(userId: string): Promise<string | null> {
     const user = await this.prisma.user.findUnique({
@@ -160,6 +175,8 @@ export class UsersService {
 
 export interface PatientSettings {
   timezone: string;
+  helpEscalationAfterMin: number;
+  missedEscalationAfterMin: number;
   secondReminderAfterMin: number;
   smsAfterMin: number;
   missedAfterMin: number;
@@ -168,6 +185,8 @@ export interface PatientSettings {
 
 function toSettings(profile: {
   timezone: string;
+  helpEscalationAfterMin: number;
+  missedEscalationAfterMin: number;
   secondReminderAfterMin: number;
   smsAfterMin: number;
   missedAfterMin: number;
@@ -175,6 +194,8 @@ function toSettings(profile: {
 }): PatientSettings {
   return {
     timezone: profile.timezone,
+    helpEscalationAfterMin: profile.helpEscalationAfterMin,
+    missedEscalationAfterMin: profile.missedEscalationAfterMin,
     secondReminderAfterMin: profile.secondReminderAfterMin,
     smsAfterMin: profile.smsAfterMin,
     missedAfterMin: profile.missedAfterMin,

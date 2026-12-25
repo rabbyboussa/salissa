@@ -47,6 +47,8 @@ const envSchema = z.object({
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
   DEFAULT_TIMEZONE: z.string().default('Africa/Brazzaville'),
   DEFAULT_CURRENCY: z.string().length(3).default('XAF'),
+  /** Numéros d'urgence affichés dans l'aide, au format « Libellé=Numéro;Libellé=Numéro ». Vide = aucun affiché. */
+  EMERGENCY_NUMBERS: z.string().default(''),
   SMS_PROVIDER: providerKind.default('mock'),
   PUSH_PROVIDER: pushKind.default('mock'),
   PAYMENT_PROVIDER: providerKind.default('mock'),
@@ -98,6 +100,7 @@ export type AppConfig = Readonly<{
   rateLimit: { ttlMs: number; max: number };
   defaultTimezone: string;
   defaultCurrency: string;
+  emergencyNumbers: EmergencyNumber[];
   providers: {
     sms: 'mock';
     push: 'mock' | 'webpush';
@@ -115,6 +118,25 @@ export type AppConfig = Readonly<{
     forcePathStyle: boolean;
   } | null;
 }>;
+
+export interface EmergencyNumber {
+  label: string;
+  number: string;
+}
+
+/** « Libellé=Numéro;Libellé=Numéro ». Aucun numéro par défaut : ils sont saisis par l'exploitant, jamais devinés. */
+export function parseEmergencyNumbers(raw: string): EmergencyNumber[] {
+  if (raw.trim() === '') return [];
+  return raw.split(';').map((entry) => {
+    const [label, number, ...rest] = entry.split('=').map((part) => part.trim());
+    if (!label || !number || rest.length > 0 || !/^\+?[0-9 ]{2,20}$/.test(number)) {
+      throw new ConfigError(
+        'EMERGENCY_NUMBERS doit avoir la forme « Libellé=Numéro;Libellé=Numéro » (chiffres, espaces et « + » seulement).',
+      );
+    }
+    return { label, number };
+  });
+}
 
 export class ConfigError extends Error {
   constructor(message: string) {
@@ -225,6 +247,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     rateLimit: { ttlMs: e.RATE_LIMIT_TTL_MS, max: e.RATE_LIMIT_MAX },
     defaultTimezone: e.DEFAULT_TIMEZONE,
     defaultCurrency: e.DEFAULT_CURRENCY,
+    emergencyNumbers: parseEmergencyNumbers(e.EMERGENCY_NUMBERS),
     providers,
     push: { vapid },
     s3,

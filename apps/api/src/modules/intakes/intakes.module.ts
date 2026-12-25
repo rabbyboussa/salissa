@@ -18,6 +18,6 @@ import { RemindersService } from './reminders.service';
   ],
   controllers: [IntakesController],
   providers: [IntakesService, PlanningService, RemindersService],
-  exports: [IntakesService, PlanningService, RemindersService],
+  exports: [IntakesService, PlanningService, RemindersService, BullModule],
 })
 export class IntakesModule {}

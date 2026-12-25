@@ -10,6 +10,8 @@ import { SystemProcessor } from './infrastructure/queue/system.processor';
 import { SecurityModule } from './common/security/security.module';
 import { EventsModule } from './common/events/domain-events.service';
 import { OutboxModule } from './common/outbox/outbox.module';
+import { CareModule } from './modules/care/care.module';
+import { CareProcessor } from './modules/care/care.processor';
 import { IntakesModule } from './modules/intakes/intakes.module';
 import { PlanningProcessor } from './modules/intakes/planning.processor';
 import { NotificationsModule } from './modules/notifications/notifications.module';
@@ -33,7 +35,8 @@ import { TreatmentsModule } from './modules/treatments/treatments.module';
     TreatmentsModule,
     NotificationsModule,
     IntakesModule,
+    CareModule,
   ],
-  providers: [SystemProcessor, PlanningProcessor],
+  providers: [SystemProcessor, PlanningProcessor, CareProcessor],
 })
 export class WorkerModule {}

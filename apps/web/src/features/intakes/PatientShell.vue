@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
+import { RouterLink } from 'vue-router';
+import AppIcon from '@/shared/ui/AppIcon.vue';
 import AppShell from '@/shared/ui/AppShell.vue';
 import type { NavEntry } from '@/shared/ui/NavBar.vue';
 
@@ -15,6 +17,16 @@ const entries: [NavEntry, NavEntry, NavEntry, NavEntry] = [
 
 <template>
   <AppShell :entries="entries" :nav-label="t('nav.label')">
+    <!-- Visible sur tous les écrans du patient : une personne en difficulté ne doit jamais chercher l'aide. -->
+    <div class="sticky top-0 z-20 border-b-2 border-line bg-surface px-4 py-2">
+      <RouterLink
+        :to="{ name: 'help' }"
+        class="mx-auto flex min-h-12 max-w-xl items-center justify-center gap-3 rounded-control border-2 border-danger bg-danger-bg px-4 text-lg font-bold text-danger"
+        data-testid="help-bar"
+      >
+        <AppIcon name="help" /> {{ t('family.help.bar') }}
+      </RouterLink>
+    </div>
     <slot />
   </AppShell>
 </template>

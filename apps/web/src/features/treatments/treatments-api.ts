@@ -60,6 +60,8 @@ export interface ReminderSettings {
   secondReminderAfterMin: number;
   smsAfterMin: number;
   missedAfterMin: number;
+  helpEscalationAfterMin: number;
+  missedEscalationAfterMin: number;
   showNameInNotifications: boolean;
 }
 

@@ -120,6 +120,8 @@ test('les écrans du patient s’affichent sans violation d’accessibilité', a
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await page.waitForLoadState('networkidle');
+      // Barre du bas et bandeau d'aide sont fixés à l'écran : on analyse page déroulée en bas, comme le lit une personne qui va au bout.
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze();

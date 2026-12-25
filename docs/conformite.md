@@ -71,3 +71,14 @@
 - **Rôle de l'application.** Salissa enregistre ce que la personne déclare et rappelle des horaires qu'elle a elle-même saisis. Elle ne conseille ni dose, ni rattrapage, ni interaction. L'estimation « il reste environ N jours » et le pourcentage de prises confirmées sont des chiffres d'information : leur qualification éventuelle comme fonction médicale est à confirmer.
 - **Vocabulaire.** « Prise non confirmée » plutôt que « oubli » ; le message renvoie au médecin ou au pharmacien.
 - **Limites techniques à communiquer** : pas de rappel hors connexion, horloge de l'appareil non fiable, rappels non garantis (fournisseur de push, économie d'énergie du téléphone).
+
+## 10. Proches, alertes et demandes d'aide (phase 3)
+
+À faire valider par un juriste (et, pour l'urgence, par un professionnel de santé) :
+
+- **Partage avec des tiers.** Un proche accède à des données de santé (prises, alertes) sur décision du patient, droit par droit, révocable immédiatement. Le consentement « partage avec les proches » (phase 1) suffit-il, ou faut-il un accord par proche ? Le journal des consultations est visible du patient ; durée de conservation à fixer.
+- **Numéro de téléphone du patient** montré au proche qui peut voir ses prises (bouton « Appeler ») : à confirmer.
+- **Alertes.** Les SMS et notifications aux proches sont neutres. Le prénom du patient figure dans l'alerte d'une demande d'aide. Une absence de confirmation est toujours « prise non confirmée ».
+- **Demande d'aide et urgence.** Salissa n'est pas un service d'urgence ; l'écran le dit. Les numéros d'urgence sont saisis par l'exploitant (`EMERGENCY_NUMBERS`), jamais devinés : **à renseigner et vérifier avant toute mise en service**. Aucune garantie de délai ni de réception (réseau, téléphone éteint, proche indisponible) : à formuler dans les conditions d'utilisation. Responsabilité en cas d'alerte non reçue : à examiner.
+- **Position.** Partagée par choix, chiffrée, effacée après 24 h. Base légale et information à prévoir.
+- **Invitations.** Anti-énumération (réponse identique), jetons hachés à usage unique, limite quotidienne.

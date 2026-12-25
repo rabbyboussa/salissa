@@ -59,4 +59,16 @@ export class ReminderSettingsDto {
   @IsOptional()
   @IsBoolean()
   showNameInNotifications?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(120)
+  helpEscalationAfterMin?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(240)
+  missedEscalationAfterMin?: number;
 }

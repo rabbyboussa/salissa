@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n';
 import { RouterLink } from 'vue-router';
 import { useSessionStore } from '@/stores/session';
+import CaregiverHome from '@/features/care/CaregiverHome.vue';
 import PatientHome from '@/features/intakes/PatientHome.vue';
 import { useApiStatus } from './useApiStatus';
 
@@ -15,6 +16,7 @@ const linkClass =
 
 <template>
   <PatientHome v-if="session.isAuthenticated && session.hasRole('PATIENT')" />
+  <CaregiverHome v-else-if="session.isAuthenticated && session.hasRole('CAREGIVER')" />
   <section v-else class="mx-auto flex max-w-xl flex-col gap-6 px-4 py-8">
     <h1 class="text-3xl font-bold">
       {{

@@ -73,6 +73,37 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, roles: ['PATIENT'] },
   },
   {
+    path: '/aide',
+    name: 'help',
+    component: () => import('@/features/care/HelpView.vue'),
+    meta: { requiresAuth: true, roles: ['PATIENT'] },
+  },
+  {
+    path: '/proches',
+    name: 'family',
+    component: () => import('@/features/care/FamilyView.vue'),
+    meta: { requiresAuth: true, roles: ['PATIENT'] },
+  },
+  {
+    path: '/suivi/:patientId',
+    name: 'follow',
+    component: () => import('@/features/care/PatientFollowView.vue'),
+    meta: { requiresAuth: true, roles: ['CAREGIVER'] },
+  },
+  {
+    path: '/invitations',
+    name: 'caregiver-invitations',
+    component: () => import('@/features/care/CaregiverInvitesView.vue'),
+    meta: { requiresAuth: true, roles: ['CAREGIVER'] },
+  },
+  {
+    // Arrivée par QR code : le jeton est dans le fragment (#…), jamais dans le chemin ni la requête.
+    path: '/invitation',
+    name: 'invitation',
+    component: () => import('@/features/care/CaregiverInvitesView.vue'),
+    meta: { requiresAuth: true, roles: ['CAREGIVER'] },
+  },
+  {
     path: '/agenda',
     name: 'agenda',
     component: () => import('@/features/intakes/AgendaView.vue'),

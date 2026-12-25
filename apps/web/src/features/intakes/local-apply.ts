@@ -24,6 +24,7 @@ export function overlayQueue(items: readonly Intake[], queue: readonly QueuedEve
           target.status = 'TAKEN';
           target.takenAt = event.occurredAt;
           target.postponedUntil = null;
+          target.declaredByCaregiver = false;
           target.undoableUntil = new Date(at + UNDO_WINDOW_MINUTES * 60_000).toISOString();
         }
         break;
@@ -65,6 +66,7 @@ export function overlayQueue(items: readonly Intake[], queue: readonly QueuedEve
             takenAt: event.occurredAt,
             late: false,
             postponedUntil: null,
+            declaredByCaregiver: false,
             undoableUntil: new Date(at + UNDO_WINDOW_MINUTES * 60_000).toISOString(),
           });
         }

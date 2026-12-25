@@ -107,6 +107,11 @@ model User {
   pushSubscriptions PushSubscription[]
   notifications     Notification[]
 
+  careAsPatient   CareRelationship[]  @relation("CarePatient")
+  careAsCaregiver CareRelationship[]  @relation("CareCaregiver")
+  careAlerts      CareAlert[]
+  careDeliveries  CareAlertDelivery[]
+
   @@map("users")
 }
 
@@ -124,18 +129,21 @@ model UserRole {
 }
 
 model PatientProfile {
-  id                      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId                  String   @unique @map("user_id") @db.Uuid
+  id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                   String   @unique @map("user_id") @db.Uuid
   /// Fuseau IANA du patient : les horaires de prise sont stockés en heure locale + ce fuseau.
-  timezone                String   @default("Africa/Brazzaville")
+  timezone                 String   @default("Africa/Brazzaville")
   /// Délais des rappels, en minutes après l'heure prévue (1ʳᵉ notification : à l'heure).
-  secondReminderAfterMin  Int      @default(15) @map("second_reminder_after_min")
-  smsAfterMin             Int      @default(30) @map("sms_after_min")
-  missedAfterMin          Int      @default(60) @map("missed_after_min")
+  secondReminderAfterMin   Int      @default(15) @map("second_reminder_after_min")
+  smsAfterMin              Int      @default(30) @map("sms_after_min")
+  missedAfterMin           Int      @default(60) @map("missed_after_min")
   /// Faux par défaut : les notifications sur écran verrouillé restent neutres.
-  showNameInNotifications Boolean  @default(false) @map("show_name_in_notifications")
-  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  showNameInNotifications  Boolean  @default(false) @map("show_name_in_notifications")
+  /// Délai avant de prévenir le proche suivant (minutes) quand le précédent n'a pas réagi.
+  helpEscalationAfterMin   Int      @default(10) @map("help_escalation_after_min")
+  missedEscalationAfterMin Int      @default(20) @map("missed_escalation_after_min")
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -456,6 +464,8 @@ model IntakeEvent {
   occurredAt    DateTime        @map("occurred_at") @db.Timestamptz(6)
   receivedAt    DateTime        @default(now()) @map("received_at") @db.Timestamptz(6)
   reason        String?
+  /// Qui a agi quand ce n'est pas le patient (prise déclarée par un proche).
+  actorUserId   String?         @map("actor_user_id") @db.Uuid
   createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -511,4 +521,193 @@ model OutboxEvent {
 
   @@index([processedAt, createdAt])
   @@map("outbox_events")
+}
+
+// ── Proches et demandes d'aide (phase 3) ───────────────────────────────────────
+
+enum CareStatus {
+  INVITED
+  ACTIVE
+  REVOKED
+  DECLINED
+
+  @@map("care_status")
+}
+
+enum CareInitiator {
+  PATIENT
+  CAREGIVER
+
+  @@map("care_initiator")
+}
+
+/// Droits séparés, choisis par le patient, révocables un par un.
+enum CarePermission {
+  VIEW_INTAKES
+  RECEIVE_ALERTS
+  VIEW_MEASURES
+  VIEW_APPOINTMENTS
+  MANAGE_TREATMENTS
+  PAY
+
+  @@map("care_permission")
+}
+
+enum AlertKind {
+  INTAKE_UNCONFIRMED
+  HELP
+
+  @@map("alert_kind")
+}
+
+enum HelpKind {
+  FEEL_UNWELL
+  NO_MEDICATION
+  CANNOT_USE_APP
+  CALL_ME
+
+  @@map("help_kind")
+}
+
+enum AlertStatus {
+  OPEN
+  ANSWERED
+  EXHAUSTED
+  CLOSED
+
+  @@map("alert_status")
+}
+
+enum DeliveryResponse {
+  SEEN
+  HANDLING
+
+  @@map("delivery_response")
+}
+
+/// Lien patient ↔ proche. Le droit est relu en base à chaque requête : une révocation vaut immédiatement.
+model CareRelationship {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId      String        @map("patient_id") @db.Uuid
+  caregiverId    String        @map("caregiver_id") @db.Uuid
+  status         CareStatus    @default(INVITED)
+  initiatedBy    CareInitiator @map("initiated_by")
+  /// Ordre d'escalade : 1 = prévenu en premier.
+  escalationRank Int           @default(1) @map("escalation_rank")
+  acceptedAt     DateTime?     @map("accepted_at") @db.Timestamptz(6)
+  endedAt        DateTime?     @map("ended_at") @db.Timestamptz(6)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  patient     User                  @relation("CarePatient", fields: [patientId], references: [id], onDelete: Cascade)
+  caregiver   User                  @relation("CareCaregiver", fields: [caregiverId], references: [id], onDelete: Cascade)
+  permissions CarePermissionGrant[]
+
+  @@index([patientId, status])
+  @@index([caregiverId, status])
+  @@map("care_relationships")
+}
+
+model CarePermissionGrant {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  relationshipId String         @map("relationship_id") @db.Uuid
+  permission     CarePermission
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  relationship CareRelationship @relation(fields: [relationshipId], references: [id], onDelete: Cascade)
+
+  @@unique([relationshipId, permission])
+  @@map("care_permission_grants")
+}
+
+/// Invitation par QR code ou lien : jeton à usage unique, stocké haché.
+model CareInviteToken {
+  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId   String           @map("patient_id") @db.Uuid
+  tokenHash   String           @unique @map("token_hash")
+  permissions CarePermission[]
+  expiresAt   DateTime         @map("expires_at") @db.Timestamptz(6)
+  usedAt      DateTime?        @map("used_at") @db.Timestamptz(6)
+  usedBy      String?          @map("used_by") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([patientId])
+  @@map("care_invite_tokens")
+}
+
+/// Journal d'accès en ajout seul : le patient voit qui a consulté ses données.
+model DataAccessLog {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId String   @map("patient_id") @db.Uuid
+  actorId   String   @map("actor_id") @db.Uuid
+  action    String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([patientId, createdAt(sort: Desc)])
+  @@map("data_access_log")
+}
+
+/// Alerte à escalade : prise non confirmée ou demande d'aide. Prévient le proche n° 1, puis le suivant sans réponse.
+model CareAlert {
+  id                String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId         String      @map("patient_id") @db.Uuid
+  kind              AlertKind
+  helpKind          HelpKind?   @map("help_kind")
+  intakeId          String?     @map("intake_id") @db.Uuid
+  /// Identifiant créé par l'appareil : un renvoi de la même demande ne crée rien de plus.
+  clientRequestId   String?     @unique @map("client_request_id") @db.Uuid
+  status            AlertStatus @default(OPEN)
+  /// Rang du dernier proche prévenu (0 = personne encore).
+  currentRank       Int         @default(0) @map("current_rank")
+  nextEscalationAt  DateTime?   @map("next_escalation_at") @db.Timestamptz(6)
+  /// Position partagée par choix du patient : chiffrée, supprimée après 24 h.
+  locationEncrypted String?     @map("location_encrypted")
+  locationExpiresAt DateTime?   @map("location_expires_at") @db.Timestamptz(6)
+  resolvedAt        DateTime?   @map("resolved_at") @db.Timestamptz(6)
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  patient    User                @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  deliveries CareAlertDelivery[]
+
+  @@index([patientId, createdAt(sort: Desc)])
+  @@index([status, nextEscalationAt])
+  @@map("care_alerts")
+}
+
+model CareAlertDelivery {
+  id          String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  alertId     String             @map("alert_id") @db.Uuid
+  caregiverId String             @map("caregiver_id") @db.Uuid
+  rank        Int
+  notifiedAt  DateTime           @default(now()) @map("notified_at") @db.Timestamptz(6)
+  pushStatus  NotificationStatus @map("push_status")
+  smsStatus   NotificationStatus @map("sms_status")
+  seenAt      DateTime?          @map("seen_at") @db.Timestamptz(6)
+  respondedAt DateTime?          @map("responded_at") @db.Timestamptz(6)
+  response    DeliveryResponse?
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  alert     CareAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  caregiver User      @relation(fields: [caregiverId], references: [id], onDelete: Cascade)
+
+  @@unique([alertId, caregiverId])
+  @@index([caregiverId])
+  @@map("care_alert_deliveries")
+}
+
+/// « Envoyer un rappel » d'un proche : sert à limiter la fréquence.
+model CareNudge {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId   String   @map("patient_id") @db.Uuid
+  caregiverId String   @map("caregiver_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([patientId, caregiverId, createdAt(sort: Desc)])
+  @@map("care_nudges")
 }

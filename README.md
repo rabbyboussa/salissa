@@ -46,6 +46,14 @@ choisie dans quelques minutes fait apparaître la carte « C'est l'heure » sur 
 une paire de clés VAPID (voir `.env.example`) ; par défaut les envois sont simulés. Test de bout en bout du hors
 connexion : `E2E_BASE_URL=http://localhost:5173 pnpm --filter @salissa/web test:e2e intakes --workers=1`.
 
+## Tester les proches et l'aide
+
+`pnpm --filter @salissa/api seed` relie Awa (patiente `06 000 00 01`) à Brice (`06 000 00 02`, proche n° 1) puis Carine
+(`06 000 00 03`, n° 2). Connectez-vous avec Awa dans un navigateur et avec Brice dans un autre (ou une fenêtre privée) :
+depuis Awa, le bouton « J'ai besoin d'aide » prévient Brice ; Carine l'est après 10 minutes sans réponse (worker lancé).
+Les numéros d'urgence affichés viennent de `EMERGENCY_NUMBERS` (vide par défaut, voir `.env.example`). Test de bout en
+bout : `E2E_BASE_URL=http://localhost:5173 pnpm --filter @salissa/web test:e2e care --workers=1`.
+
 ## Vérifications
 
 ```bash

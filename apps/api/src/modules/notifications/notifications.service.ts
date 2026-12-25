@@ -126,6 +126,22 @@ export class NotificationsService {
     await this.record(userId, 'RENEWAL', 'PUSH', status, { treatmentId });
   }
 
+  /**
+   * Prévient une personne (proche, patient) avec un texte déjà neutre. Respecte son consentement aux notifications.
+   * Renvoie le sort de chaque canal ; ne lève jamais d'erreur d'envoi. Rien n'est écrit dans `notifications` :
+   * l'appelant garde sa propre trace (alerte, relance).
+   */
+  async notifyNeutral(
+    userId: string,
+    message: { push: string; sms?: string },
+  ): Promise<{ push: NotificationStatus; sms: NotificationStatus }> {
+    const consent = await this.consents.current(userId);
+    if (!consent.NOTIFICATIONS) return { push: 'SKIPPED', sms: 'SKIPPED' };
+    const push = await this.deliverPush(userId, message.push);
+    const sms = message.sms ? await this.deliverSms(userId, message.sms) : 'SKIPPED';
+    return { push, sms };
+  }
+
   // ── Interne ───────────────────────────────────────────────────────────────
 
   private async deliverPush(userId: string, body: string): Promise<NotificationStatus> {

@@ -15,6 +15,7 @@ const base: Intake = {
   takenAt: null,
   late: false,
   postponedUntil: null,
+  declaredByCaregiver: false,
   undoableUntil: null,
 };
 const event = (over: Partial<IntakeEvent>): IntakeEvent => ({

@@ -92,6 +92,14 @@ async function logout(): Promise<void> {
 
     <RouterLink
       v-if="session.hasRole('PATIENT')"
+      :to="{ name: 'family' }"
+      class="inline-flex min-h-12 items-center font-bold text-primary underline"
+    >
+      {{ t('family.mine.title') }}
+    </RouterLink>
+
+    <RouterLink
+      v-if="session.hasRole('PATIENT')"
       :to="{ name: 'reminder-settings' }"
       class="inline-flex min-h-12 items-center font-bold text-primary underline"
     >

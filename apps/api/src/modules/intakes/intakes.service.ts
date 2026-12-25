@@ -1,4 +1,6 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { DomainEvents } from '../../common/events/domain-events.service';
 import { domainError } from '../../common/http-errors';
 import { utcToLocal, addDays, localToUtc } from '../../common/zoned-time';
 import type { Intake, IntakeEventType, Prisma } from '../../generated/prisma/client';
@@ -13,7 +15,7 @@ import {
 } from '../treatments/domain/intake-state';
 import { nextReminderStep } from '../treatments/domain/reminder-plan';
 import type { IntakeEventDto } from './dto/intakes.dto';
-import type { EventResult, IntakeView } from './intakes.types';
+import { INTAKE_TAKEN, type EventResult, type IntakeTaken, type IntakeView } from './intakes.types';
 
 const MAX_RANGE_DAYS = 100;
 /** Une horloge de téléphone peut avancer : on tolère quelques minutes, jamais le futur lointain. */
@@ -36,6 +38,7 @@ export function toIntakeView(row: Intake): IntakeView {
     takenAt: row.takenAt?.toISOString() ?? null,
     late: row.late,
     postponedUntil: row.postponedUntil?.toISOString() ?? null,
+    declaredByCaregiver: row.status === 'TAKEN' && row.actor === 'CAREGIVER',
     undoableUntil: undoable
       ? new Date(row.statusChangedAt.getTime() + UNDO_WINDOW_MINUTES * 60_000).toISOString()
       : null,
@@ -62,6 +65,7 @@ export class IntakesService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(TreatmentsService) private readonly treatments: TreatmentsService,
     @Inject(UsersService) private readonly users: UsersService,
+    @Inject(DomainEvents) private readonly events: DomainEvents,
   ) {}
 
   // ── Lecture ───────────────────────────────────────────────────────────────
@@ -159,9 +163,13 @@ export class IntakesService {
     // Deux appareils (ou deux envois) qui créent la même chose en même temps : la base arbitre, on rejoue une fois.
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        return await this.prisma.$transaction((tx) =>
+        const result = await this.prisma.$transaction((tx) =>
           this.applyInTransaction(tx, patientId, event, now),
         );
+        if (event.type === 'TAKE' && result.outcome === 'applied') {
+          await this.announceTaken(result.intakeId, patientId);
+        }
+        return result;
       } catch (error) {
         if ((error as { code?: string }).code !== 'P2002' || attempt === 1) {
           if ((error as { code?: string }).code === 'P2002')
@@ -336,7 +344,98 @@ export class IntakesService {
     };
   }
 
+  /**
+   * Un proche note qu'il a vu le patient prendre son médicament. Enregistré comme prise **déclarée par le proche** :
+   * le journal garde l'auteur, l'écran du patient l'affiche comme telle. Le droit du proche est vérifié avant, par le module des proches.
+   */
+  async declareByCaregiver(
+    patientId: string,
+    intakeId: string,
+    caregiverId: string,
+    now = new Date(),
+  ): Promise<EventResult> {
+    const eventId = randomUUID();
+    const result = await this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM intakes WHERE id = ${intakeId}::uuid AND patient_id = ${patientId}::uuid FOR UPDATE`;
+      if (locked.length === 0) {
+        throw domainError(HttpStatus.NOT_FOUND, 'not_found', 'Prise introuvable.');
+      }
+      const intake = await tx.intake.findUniqueOrThrow({ where: { id: intakeId } });
+      const outcome = transition(
+        {
+          status: intake.status,
+          late: intake.late,
+          asNeeded: intake.asNeeded,
+          scheduledAt: intake.scheduledAt,
+          statusChangedAt: intake.statusChangedAt,
+        },
+        'TAKE',
+        now,
+      );
+      if (!outcome.ok) {
+        throw domainError(
+          HttpStatus.CONFLICT,
+          outcome.code,
+          'Cette prise ne peut plus être notée.',
+        );
+      }
+      if (outcome.unchanged) {
+        return { eventId, intakeId, outcome: 'unchanged' as const, intake: toIntakeView(intake) };
+      }
+      const updated = await tx.intake.update({
+        where: { id: intakeId },
+        data: {
+          status: outcome.status,
+          late: outcome.late,
+          takenAt: now,
+          skipReason: null,
+          postponedUntil: null,
+          actor: 'CAREGIVER',
+          statusChangedAt: now,
+        },
+      });
+      await tx.intakeEvent.create({
+        data: {
+          intakeId,
+          clientEventId: eventId,
+          type: EVENT_TYPE[outcome.status] ?? 'TAKEN',
+          actor: 'CAREGIVER',
+          actorUserId: caregiverId,
+          occurredAt: now,
+        },
+      });
+      await this.treatments.applyStockDelta(
+        intake.treatmentId,
+        outcome.stockDelta,
+        num(intake.quantity),
+        tx,
+      );
+      return { eventId, intakeId, outcome: 'applied' as const, intake: toIntakeView(updated) };
+    });
+    if (result.outcome === 'applied') await this.announceTaken(intakeId, patientId);
+    return result;
+  }
+
+  /** Statut courant de prises (pour savoir si une alerte est toujours d'actualité). */
+  async statusOf(intakeIds: string[]): Promise<Map<string, string>> {
+    const rows = await this.prisma.intake.findMany({
+      where: { id: { in: intakeIds } },
+      select: { id: true, status: true },
+    });
+    return new Map(rows.map((row) => [row.id, row.status]));
+  }
+
   // ── Interne ───────────────────────────────────────────────────────────────
+
+  /** Prévient les autres modules. Un échec ici ne doit jamais défaire une prise déjà enregistrée. */
+  private async announceTaken(intakeId: string, patientId: string): Promise<void> {
+    try {
+      await this.events.emit<IntakeTaken>(INTAKE_TAKEN, { intakeId, patientId });
+    } catch {
+      // Les alertes se referment aussi d'elles-mêmes à la prochaine escalade (elles relisent l'état de la prise).
+    }
+  }
 
   private async stageAfterUndo(
     tx: Prisma.TransactionClient,

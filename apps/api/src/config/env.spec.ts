@@ -102,3 +102,24 @@ describe('configuration des notifications et du stockage', () => {
     ).toThrow(/simulés/);
   });
 });
+
+describe('numéros d’urgence', () => {
+  it('n’en invente aucun par défaut', () => {
+    expect(loadConfig({ ...base }).emergencyNumbers).toEqual([]);
+  });
+
+  it('lit « Libellé=Numéro;Libellé=Numéro »', () => {
+    const config = loadConfig({ ...base, EMERGENCY_NUMBERS: 'SAMU=1 23;Pompiers=+242 456' });
+    expect(config.emergencyNumbers).toEqual([
+      { label: 'SAMU', number: '1 23' },
+      { label: 'Pompiers', number: '+242 456' },
+    ]);
+  });
+
+  it('refuse un format douteux plutôt que d’afficher un faux numéro', () => {
+    expect(() => loadConfig({ ...base, EMERGENCY_NUMBERS: 'SAMU' })).toThrow(/EMERGENCY_NUMBERS/);
+    expect(() => loadConfig({ ...base, EMERGENCY_NUMBERS: 'SAMU=abc' })).toThrow(
+      /EMERGENCY_NUMBERS/,
+    );
+  });
+});

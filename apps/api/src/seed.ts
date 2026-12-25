@@ -4,6 +4,7 @@ import { AppModule } from './app.module';
 import { normalizePhone } from './common/phone';
 import { HashingService } from './common/security/hashing.service';
 import { APP_CONFIG, type AppConfig } from './config/config.module';
+import { PrismaService } from './infrastructure/prisma/prisma.service';
 import { ConsentsService } from './modules/consents/consents.service';
 import { UsersService } from './modules/users/users.service';
 
@@ -58,11 +59,54 @@ async function main(): Promise<void> {
         `créé : ${account.firstName} (${account.phone}) ${account.roles.join()}\n`,
       );
     }
+    await linkDemoCaregivers(app.get(PrismaService), users, config.countryCallingCode);
     process.stdout.write(
       `\nMot de passe de tous les comptes de démonstration : ${DEMO_PASSWORD}\n`,
     );
   } finally {
     await app.close();
+  }
+}
+
+/** Awa (patiente) suit Brice en premier, puis Carine : de quoi essayer l'escalade. Sans effet si les liens existent. */
+async function linkDemoCaregivers(
+  prisma: PrismaService,
+  users: UsersService,
+  callingCode: string,
+): Promise<void> {
+  const find = async (phone: string) => {
+    const e164 = normalizePhone(phone, callingCode);
+    return e164 ? users.findByPhone(e164) : null;
+  };
+  const patient = await find('06 000 00 01');
+  if (!patient) return;
+  const plan = [
+    { phone: '06 000 00 02', rank: 1, permissions: ['VIEW_INTAKES', 'RECEIVE_ALERTS'] as const },
+    { phone: '06 000 00 03', rank: 2, permissions: ['VIEW_INTAKES', 'RECEIVE_ALERTS'] as const },
+  ];
+  for (const entry of plan) {
+    const caregiver = await find(entry.phone);
+    if (!caregiver) continue;
+    const open = await prisma.careRelationship.findFirst({
+      where: {
+        patientId: patient.id,
+        caregiverId: caregiver.id,
+        status: { in: ['ACTIVE', 'INVITED'] },
+      },
+    });
+    if (open) continue;
+    await prisma.careRelationship.create({
+      data: {
+        patientId: patient.id,
+        caregiverId: caregiver.id,
+        status: 'ACTIVE',
+        initiatedBy: 'PATIENT',
+        escalationRank: entry.rank,
+        acceptedAt: new Date(),
+        permissions: { create: entry.permissions.map((permission) => ({ permission })) },
+      },
+    });
+    process.stdout.write(`lien de suivi créé : Awa ← ${entry.phone}\n`);
   }
 }
 

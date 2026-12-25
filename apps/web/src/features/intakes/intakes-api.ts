@@ -17,6 +17,8 @@ export interface Intake {
   takenAt: string | null;
   late: boolean;
   postponedUntil: string | null;
+  /** Prise notée par un proche, pas confirmée par le patient. */
+  declaredByCaregiver: boolean;
   undoableUntil: string | null;
 }
 

@@ -25,7 +25,14 @@ const settings = useQuery({
   queryFn: ({ signal }) => settingsApi.get(signal),
   retry: 1,
 });
-const form = reactive({ second: '15', sms: '30', missed: '60', showName: false });
+const form = reactive({
+  second: '15',
+  sms: '30',
+  missed: '60',
+  helpEscalation: '10',
+  missedEscalation: '20',
+  showName: false,
+});
 const fieldError = ref('');
 const saved = ref(false);
 
@@ -36,6 +43,8 @@ watch(
     form.second = String(value.secondReminderAfterMin);
     form.sms = String(value.smsAfterMin);
     form.missed = String(value.missedAfterMin);
+    form.helpEscalation = String(value.helpEscalationAfterMin);
+    form.missedEscalation = String(value.missedEscalationAfterMin);
     form.showName = value.showNameInNotifications;
   },
   { immediate: true },
@@ -47,8 +56,18 @@ const isIos = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(naviga
 async function submit(): Promise<void> {
   saved.value = false;
   fieldError.value = '';
-  const [second, sms, missed] = [form.second, form.sms, form.missed].map((v) => Number(v.trim()));
-  if (![second, sms, missed].every((n) => Number.isInteger(n) && (n as number) > 0)) {
+  const [second, sms, missed, helpEscalation, missedEscalation] = [
+    form.second,
+    form.sms,
+    form.missed,
+    form.helpEscalation,
+    form.missedEscalation,
+  ].map((v) => Number(v.trim()));
+  if (
+    ![second, sms, missed, helpEscalation, missedEscalation].every(
+      (n) => Number.isInteger(n) && (n as number) > 0,
+    )
+  ) {
     fieldError.value = t('validation.careIntervalDays');
     return;
   }
@@ -57,6 +76,8 @@ async function submit(): Promise<void> {
       secondReminderAfterMin: second as number,
       smsAfterMin: sms as number,
       missedAfterMin: missed as number,
+      helpEscalationAfterMin: helpEscalation as number,
+      missedEscalationAfterMin: missedEscalation as number,
       showNameInNotifications: form.showName,
     }),
   );
@@ -143,6 +164,18 @@ async function submit(): Promise<void> {
           <BaseInput
             v-model="form.missed"
             :label="t('care.settings.missed')"
+            inputmode="numeric"
+            required
+          />
+          <BaseInput
+            v-model="form.helpEscalation"
+            :label="t('care.settings.helpEscalation')"
+            inputmode="numeric"
+            required
+          />
+          <BaseInput
+            v-model="form.missedEscalation"
+            :label="t('care.settings.missedEscalation')"
             inputmode="numeric"
             required
           />

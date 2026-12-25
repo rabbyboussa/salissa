@@ -14,6 +14,8 @@ export interface IntakeView {
   takenAt: string | null;
   late: boolean;
   postponedUntil: string | null;
+  /** Prise notée par un proche : distincte d'une confirmation du patient. */
+  declaredByCaregiver: boolean;
   /** Jusqu'à quand la prise peut être annulée (erreur de clic). */
   undoableUntil: string | null;
 }
@@ -29,3 +31,9 @@ export interface EventResult {
 }
 
 export const INTAKE_MISSED = 'intake.missed';
+/** Annoncé après toute confirmation de prise (patient ou proche). */
+export const INTAKE_TAKEN = 'intake.taken';
+export interface IntakeTaken {
+  intakeId: string;
+  patientId: string;
+}
