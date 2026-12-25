@@ -36,6 +36,20 @@ const linkClass =
     <nav class="flex flex-col gap-3" :aria-label="t('nav.label')">
       <template v-if="session.isAuthenticated">
         <RouterLink
+          v-if="session.hasRole('PHARMACIST')"
+          :to="{ name: 'pharmacy-orders' }"
+          :class="[linkClass, 'border-primary bg-primary text-on-primary']"
+        >
+          {{ t('orders.pharmacist.queue') }}
+        </RouterLink>
+        <RouterLink
+          v-if="session.hasRole('ADMIN')"
+          :to="{ name: 'admin-pharmacies' }"
+          :class="[linkClass, 'border-primary bg-primary text-on-primary']"
+        >
+          {{ t('orders.admin.title') }}
+        </RouterLink>
+        <RouterLink
           v-if="session.hasRole('HEALTH_EDITOR')"
           :to="{ name: 'advice-editor' }"
           :class="[linkClass, 'border-primary bg-primary text-on-primary']"

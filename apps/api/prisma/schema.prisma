@@ -120,6 +120,9 @@ model User {
   appointments          Appointment[]
   reports               Report[]
 
+  orders             Order[]
+  pharmacyMembership PharmacyMember?
+
   @@map("users")
 }
 
@@ -1017,4 +1020,307 @@ model Report {
   @@index([patientId, createdAt(sort: Desc)])
   @@index([status, expiresAt])
   @@map("reports")
+}
+
+// ── Phase 5 : pharmacie ───────────────────────────────────────────────────────
+
+enum PharmacyStatus {
+  /// Créée par l'administrateur, pas encore validée : ne reçoit aucune commande.
+  PENDING
+  APPROVED
+  SUSPENDED
+
+  @@map("pharmacy_status")
+}
+
+enum OrderStatus {
+  DRAFT
+  SUBMITTED
+  IN_REVIEW
+  QUOTE_SENT
+  AWAITING_PAYMENT
+  PAID
+  PREPARING
+  READY
+  OUT_FOR_DELIVERY
+  DELIVERED
+  PICKED_UP
+  REFUSED
+  EXPIRED
+  CANCELLED
+  DELIVERY_FAILED
+  REFUNDED
+
+  @@map("order_status")
+}
+
+enum QuoteStatus {
+  SENT
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  CANCELLED
+
+  @@map("quote_status")
+}
+
+enum QuoteLineKind {
+  ITEM
+  /// Proposé à la place du médicament prescrit : exige l'accord du patient.
+  EQUIVALENT
+
+  @@map("quote_line_kind")
+}
+
+enum Fulfillment {
+  PICKUP
+  DELIVERY
+
+  @@map("fulfillment")
+}
+
+enum StockMovementKind {
+  RESTOCK
+  ADJUSTMENT
+  RESERVE
+  RELEASE
+
+  @@map("stock_movement_kind")
+}
+
+model Pharmacy {
+  id                 String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name               String
+  city               String
+  /// Quartier.
+  district           String
+  /// Point de repère, comme on le dirait à quelqu'un (« en face du marché »).
+  landmark           String?
+  phone              String
+  timezone           String         @default("Africa/Brazzaville")
+  status             PharmacyStatus @default(PENDING)
+  /// Durée de validité d'un devis, en heures.
+  quoteValidityHours Int            @default(48) @map("quote_validity_hours")
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  hours      PharmacyHours[]
+  duties     PharmacyDuty[]
+  members    PharmacyMember[]
+  stockItems StockItem[]
+  orders     Order[]
+
+  @@index([status, city])
+  @@map("pharmacies")
+}
+
+/// Un créneau d'ouverture par jour (1 = lundi … 7 = dimanche), en minutes depuis minuit, heure locale de la pharmacie.
+model PharmacyHours {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pharmacyId String   @map("pharmacy_id") @db.Uuid
+  weekday    Int
+  opensMin   Int      @map("opens_min")
+  closesMin  Int      @map("closes_min")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  pharmacy Pharmacy @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+
+  @@unique([pharmacyId, weekday])
+  @@map("pharmacy_hours")
+}
+
+/// Période de garde (dates locales, bornes comprises).
+model PharmacyDuty {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pharmacyId String   @map("pharmacy_id") @db.Uuid
+  fromDate   DateTime @map("from_date") @db.Date
+  toDate     DateTime @map("to_date") @db.Date
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  pharmacy Pharmacy @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+
+  @@index([pharmacyId, fromDate])
+  @@map("pharmacy_duties")
+}
+
+/// Un pharmacien appartient à une seule pharmacie.
+model PharmacyMember {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pharmacyId String   @map("pharmacy_id") @db.Uuid
+  userId     String   @unique @map("user_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  pharmacy Pharmacy @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([pharmacyId])
+  @@map("pharmacy_members")
+}
+
+model StockItem {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pharmacyId   String   @map("pharmacy_id") @db.Uuid
+  name         String
+  /// Nom normalisé (minuscules, sans accents) : unicité et rapprochement avec la liste des exclus.
+  nameKey      String   @map("name_key")
+  /// Prix unitaire en XAF (entier, sans décimales).
+  unitPriceXaf Int      @map("unit_price_xaf")
+  onHand       Int      @default(0) @map("on_hand")
+  /// Quantité promise à des devis en cours.
+  reserved     Int      @default(0)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  pharmacy   Pharmacy        @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  movements  StockMovement[]
+  quoteLines QuoteLine[]
+
+  @@unique([pharmacyId, nameKey])
+  @@map("stock_items")
+}
+
+model StockMovement {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  stockItemId String            @map("stock_item_id") @db.Uuid
+  kind        StockMovementKind
+  /// Variation de `onHand` (RESTOCK, ADJUSTMENT) ou de `reserved` (RESERVE, RELEASE).
+  delta       Int
+  orderId     String?           @map("order_id") @db.Uuid
+  actorId     String?           @map("actor_id") @db.Uuid
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  stockItem StockItem @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
+
+  @@index([stockItemId, createdAt(sort: Desc)])
+  @@map("stock_movements")
+}
+
+/// Médicaments que l'on ne livre pas (retrait en pharmacie seulement). Liste tenue par l'administrateur.
+model ExcludedMedication {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String
+  nameKey   String   @unique @map("name_key")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("excluded_medications")
+}
+
+model Order {
+  id                      String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Numéro court lisible (téléphone, colis), sans rien de médical.
+  reference               String       @unique
+  patientId               String       @map("patient_id") @db.Uuid
+  pharmacyId              String       @map("pharmacy_id") @db.Uuid
+  status                  OrderStatus  @default(DRAFT)
+  renewedFromId           String?      @map("renewed_from_id") @db.Uuid
+  patientNote             String?      @map("patient_note")
+  fulfillment             Fulfillment?
+  refusalReason           String?      @map("refusal_reason")
+  reviewedById            String?      @map("reviewed_by_id") @db.Uuid
+  /// Posé quand le pharmacien envoie un devis : sans lui, aucun paiement n'est possible.
+  prescriptionValidatedAt DateTime?    @map("prescription_validated_at") @db.Timestamptz(6)
+  submittedAt             DateTime?    @map("submitted_at") @db.Timestamptz(6)
+  closedAt                DateTime?    @map("closed_at") @db.Timestamptz(6)
+  imagesPurgedAt          DateTime?    @map("images_purged_at") @db.Timestamptz(6)
+  createdAt               DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  patient  User         @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  pharmacy Pharmacy     @relation(fields: [pharmacyId], references: [id])
+  images   OrderImage[]
+  events   OrderEvent[]
+  quotes   Quote[]
+
+  @@index([patientId, createdAt(sort: Desc)])
+  @@index([pharmacyId, status, submittedAt])
+  @@index([status, closedAt])
+  @@map("orders")
+}
+
+model OrderImage {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId    String   @map("order_id") @db.Uuid
+  position   Int
+  storageKey String   @map("storage_key")
+  sizeBytes  Int      @map("size_bytes")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, position])
+  @@map("order_images")
+}
+
+/// Historique des changements d'état (ajout seul, trigger anti-modification).
+model OrderEvent {
+  id         String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId    String       @map("order_id") @db.Uuid
+  fromStatus OrderStatus? @map("from_status")
+  toStatus   OrderStatus  @map("to_status")
+  actorId    String?      @map("actor_id") @db.Uuid
+  /// PATIENT, PHARMACIST, ADMIN ou SYSTEM.
+  actorKind  String       @map("actor_kind")
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+  @@map("order_events")
+}
+
+model Quote {
+  id              String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId         String      @map("order_id") @db.Uuid
+  version         Int
+  status          QuoteStatus @default(SENT)
+  /// Somme des lignes, en XAF, calculée côté serveur.
+  totalXaf        Int         @map("total_xaf")
+  /// Faux si une ligne figure sur la liste des médicaments non livrables.
+  deliveryAllowed Boolean     @map("delivery_allowed")
+  note            String?
+  createdById     String      @map("created_by_id") @db.Uuid
+  expiresAt       DateTime    @map("expires_at") @db.Timestamptz(6)
+  respondedAt     DateTime?   @map("responded_at") @db.Timestamptz(6)
+  declineReason   String?     @map("decline_reason")
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  order Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  lines QuoteLine[]
+
+  @@unique([orderId, version])
+  @@index([status, expiresAt])
+  @@map("quotes")
+}
+
+model QuoteLine {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  quoteId       String        @map("quote_id") @db.Uuid
+  stockItemId   String        @map("stock_item_id") @db.Uuid
+  kind          QuoteLineKind @default(ITEM)
+  /// Nom du médicament au moment du devis (le stock peut être renommé ensuite).
+  label         String
+  /// Pour un équivalent : ce que dit l'ordonnance, tel que le pharmacien l'a écrit.
+  substituteFor String?       @map("substitute_for")
+  quantity      Int
+  unitPriceXaf  Int           @map("unit_price_xaf")
+  lineTotalXaf  Int           @map("line_total_xaf")
+  position      Int
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  quote     Quote     @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  stockItem StockItem @relation(fields: [stockItemId], references: [id])
+
+  @@index([quoteId, position])
+  @@map("quote_lines")
 }

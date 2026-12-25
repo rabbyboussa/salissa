@@ -62,6 +62,24 @@ rendez-vous, conseils, rapport PDF, carte d'urgence). Brice (`06 000 00 02`) voi
 sont des exemples non validés, visibles seulement hors production. Le mode simplifié s'active dans « Mon compte ».
 Test de bout en bout : `E2E_BASE_URL=http://localhost:5173 pnpm --filter @salissa/web test:e2e follow --workers=1`.
 
+## Tester la pharmacie
+
+Après `pnpm --filter @salissa/api seed`, une pharmacie fictive validée existe, avec un stock d'exemple. Les comptes
+pharmacien (`06 000 00 04`) et administrateur (`06 000 00 06`) exigent la **double authentification** : à la première
+connexion, scannez le QR code avec une application d'authentification, puis saisissez le code.
+
+1. **Patient** (Awa, `06 000 00 01`) : « Ma santé » → « Commander mes médicaments » → choisir la pharmacie, joindre une
+   photo (n'importe quelle image : c'est une démonstration), « Envoyer à la pharmacie ».
+2. **Pharmacien** : « Commandes » → ouvrir la commande → « Commencer l'examen » → ouvrir la photo → établir le devis
+   (une ligne « équivalent » demande l'accord du patient) → « Envoyer le devis ».
+3. **Patient** : ouvrir la commande, lire le devis, accepter (retrait ou livraison). La commande passe à « En attente de
+   paiement » : le paiement arrive en phase 6.
+
+L'administrateur gère `/admin/pharmacies` (validation, rattachement d'un pharmacien) et la liste des médicaments non
+livrables (la morphine y figure à titre d'exemple). Le worker doit tourner : il fait expirer les devis et efface les
+ordonnances. Test de bout en bout côté patient :
+`E2E_BASE_URL=http://localhost:5173 pnpm --filter @salissa/web test:e2e orders --workers=1`.
+
 ## Vérifications
 
 ```bash

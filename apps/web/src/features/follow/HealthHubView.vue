@@ -9,6 +9,7 @@ const tiles = [
   { to: '/mesures', icon: 'chart', key: 'measures' },
   { to: '/rendez-vous', icon: 'calendar', key: 'appointments' },
   { to: '/conseils', icon: 'book', key: 'advice' },
+  { to: '/commandes', icon: 'pill', key: 'orders' },
   { to: '/rapports', icon: 'file', key: 'report' },
   { to: '/carte-urgence', icon: 'card', key: 'card' },
   { to: '/agenda', icon: 'pill', key: 'agenda' },

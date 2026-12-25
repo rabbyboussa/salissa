@@ -21,6 +21,8 @@ import { AppointmentsModule } from './modules/appointments/appointments.module';
 import { CareModule } from './modules/care/care.module';
 import { EmergencyModule } from './modules/emergency/emergency.module';
 import { MeasurementsModule } from './modules/measurements/measurements.module';
+import { OrdersModule } from './modules/orders/orders.module';
+import { PharmaciesModule } from './modules/pharmacies/pharmacies.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { IntakesModule } from './modules/intakes/intakes.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
@@ -57,6 +59,8 @@ import { VersionController } from './modules/version.controller';
     AdviceModule,
     EmergencyModule,
     ReportsModule,
+    PharmaciesModule,
+    OrdersModule,
     HealthModule,
   ],
   controllers: [VersionController],

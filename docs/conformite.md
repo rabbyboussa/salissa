@@ -94,3 +94,16 @@
 - **Contenus d'exemple.** Les trois fiches fournies sont marquées « contenu d'exemple non validé », sans contenu médical réel, et ne sont pas servies en production. Toute fiche réelle exige un professionnel identifié, une source et une date de révision.
 - **Notifications de rendez-vous.** Neutres écran verrouillé ; le praticien et le lieu n'apparaissent que dans l'application et le fichier `.ics`.
 - **Lecture à voix haute.** Assurée par le navigateur (voix locale) ; aucun texte n'est envoyé à un service tiers par Salissa.
+
+## 12. Pharmacie : ordonnances, devis, stock (phase 5)
+
+À faire valider par un juriste et un pharmacien responsable. **Rien ici ne vaut conformité.**
+
+- **Ordonnances = données de santé sensibles.** Photos stockées en privé, vues par les seuls pharmaciens de la pharmacie choisie, après prise en charge de la commande, chaque ouverture journalisée et visible du patient. Durée de conservation (90 jours après la fin de la commande) et base légale à confirmer, y compris les obligations propres aux pharmacies.
+- **Statut de la pharmacie.** La validation d'une pharmacie par l'administrateur ne vaut pas contrôle de son autorisation d'exercer : la procédure de vérification (licence, pharmacien responsable) est à définir hors application.
+- **Équivalents.** Le pharmacien propose, le patient accepte explicitement. Salissa ne vérifie aucune équivalence thérapeutique ; la responsabilité de la substitution et sa réglementation locale sont à examiner.
+- **Médicaments non livrables.** La liste est tenue par l'exploitant ; son contenu (stupéfiants, produits à température dirigée, etc.) est à fixer avec un pharmacien. Aucune liste réelle n'est fournie, hormis un exemple de démonstration.
+- **Vente de médicaments à distance et livraison.** Cadre légal local à vérifier (autorisation, ordonnance, traçabilité).
+- **Prix et devis.** Les prix viennent des pharmacies ; leur conformité aux prix réglementés éventuels n'est pas contrôlée. Mentions obligatoires d'un devis à examiner.
+- **Notifications.** Neutres (« Votre commande Salissa a une mise à jour »). Le pharmacien voit le prénom du patient avant la prise en charge, son nom complet après.
+- **Données de démonstration.** Pharmacie, stock et prix fictifs, marqués « exemple ».

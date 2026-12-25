@@ -17,6 +17,9 @@ import { CareProcessor } from './modules/care/care.processor';
 import { IntakesModule } from './modules/intakes/intakes.module';
 import { PlanningProcessor } from './modules/intakes/planning.processor';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { OrdersModule } from './modules/orders/orders.module';
+import { OrdersProcessor } from './modules/orders/orders.processor';
+import { PharmaciesModule } from './modules/pharmacies/pharmacies.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { ReportsProcessor } from './modules/reports/reports.processor';
 import { TreatmentsModule } from './modules/treatments/treatments.module';
@@ -42,6 +45,8 @@ import { TreatmentsModule } from './modules/treatments/treatments.module';
     CareModule,
     AppointmentsModule,
     ReportsModule,
+    PharmaciesModule,
+    OrdersModule,
   ],
   providers: [
     SystemProcessor,
@@ -49,6 +54,7 @@ import { TreatmentsModule } from './modules/treatments/treatments.module';
     CareProcessor,
     AppointmentsProcessor,
     ReportsProcessor,
+    OrdersProcessor,
   ],
 })
 export class WorkerModule {}

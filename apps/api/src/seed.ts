@@ -5,6 +5,7 @@ import { normalizePhone } from './common/phone';
 import { HashingService } from './common/security/hashing.service';
 import { APP_CONFIG, type AppConfig } from './config/config.module';
 import { PrismaService } from './infrastructure/prisma/prisma.service';
+import { nameKey } from './modules/orders/domain/quote';
 import { AdviceService } from './modules/advice/advice.service';
 import { ConsentsService } from './modules/consents/consents.service';
 import { EmergencyService } from './modules/emergency/emergency.service';
@@ -69,12 +70,71 @@ async function main(): Promise<void> {
     }
     await linkDemoCaregivers(app.get(PrismaService), users, config.countryCallingCode);
     await seedFollowUp(app, users, config.countryCallingCode);
+    await seedPharmacy(app.get(PrismaService), users, config.countryCallingCode);
     process.stdout.write(
       `\nMot de passe de tous les comptes de démonstration : ${DEMO_PASSWORD}\n`,
     );
   } finally {
     await app.close();
   }
+}
+
+/**
+ * Une pharmacie fictive validée, son pharmacien (06 000 00 04), un stock d'exemple et une liste d'exclusion.
+ * Les noms de médicaments et les prix sont inventés : aucun avis médical, aucune donnée réelle.
+ */
+async function seedPharmacy(
+  prisma: PrismaService,
+  users: UsersService,
+  callingCode: string,
+): Promise<void> {
+  if ((await prisma.pharmacy.count()) > 0) return;
+  const e164 = normalizePhone('06 000 00 04', callingCode);
+  const pharmacist = e164 ? await users.findByPhone(e164) : null;
+  const pharmacy = await prisma.pharmacy.create({
+    data: {
+      name: 'Pharmacie du Marché (démo)',
+      city: 'Brazzaville',
+      district: 'Poto-Poto',
+      landmark: 'En face du marché (exemple)',
+      phone: '06 000 10 10',
+      status: 'APPROVED',
+      hours: {
+        create: [1, 2, 3, 4, 5, 6].map((weekday) => ({
+          weekday,
+          opensMin: 8 * 60,
+          closesMin: weekday === 6 ? 13 * 60 : 19 * 60,
+        })),
+      },
+    },
+  });
+  if (pharmacist) {
+    await prisma.pharmacyMember.create({
+      data: { pharmacyId: pharmacy.id, userId: pharmacist.id },
+    });
+  }
+  const stock = [
+    ['Metformine 500 mg (exemple)', 1500, 120],
+    ['Metformine 850 mg (exemple)', 1900, 60],
+    ['Amlodipine 5 mg (exemple)', 2200, 80],
+    ['Amlodipine 10 mg (exemple)', 2800, 40],
+    ['Paracétamol 500 mg (exemple)', 800, 200],
+    ['Morphine 10 mg (exemple)', 6500, 10],
+  ] as const;
+  for (const [name, unitPriceXaf, onHand] of stock) {
+    const item = await prisma.stockItem.create({
+      data: { pharmacyId: pharmacy.id, name, nameKey: nameKey(name), unitPriceXaf, onHand },
+    });
+    await prisma.stockMovement.create({
+      data: { stockItemId: item.id, kind: 'RESTOCK', delta: onHand },
+    });
+  }
+  await prisma.excludedMedication.upsert({
+    where: { nameKey: 'morphine' },
+    create: { name: 'Morphine', nameKey: 'morphine' },
+    update: {},
+  });
+  process.stdout.write('créé : pharmacie de démonstration, stock d’exemple, liste d’exclusion\n');
 }
 
 /** Awa (patiente) suit Brice en premier, puis Carine : de quoi essayer l'escalade. Sans effet si les liens existent. */

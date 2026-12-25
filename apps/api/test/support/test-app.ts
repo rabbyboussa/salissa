@@ -85,6 +85,8 @@ export class TestClient {
   delete = (path: string) => this.send('delete', path);
   putRaw = (path: string, data: Buffer, contentType: string) =>
     this.send('put', path, undefined, { raw: { data, contentType } });
+  postRaw = (path: string, data: Buffer, contentType: string) =>
+    this.send('post', path, undefined, { raw: { data, contentType } });
 
   private absorb(response: request.Response): void {
     const header = response.headers['set-cookie'] as unknown as string[] | string | undefined;

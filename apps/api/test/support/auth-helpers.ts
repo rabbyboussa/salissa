@@ -1,5 +1,8 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Secret, TOTP } from 'otpauth';
 import { expect } from 'vitest';
+import { HashingService } from '../../src/common/security/hashing.service';
+import { UsersService } from '../../src/modules/users/users.service';
 import { MockSmsProvider } from '../../src/infrastructure/providers/mock.providers';
 import { SMS_PROVIDER } from '../../src/infrastructure/providers/sms.provider';
 import { TestClient } from './test-app';
@@ -64,4 +67,41 @@ export async function registerUser(
   });
   expect(res.status).toBe(201);
   return { client, phone, userId: res.body.user.id as string };
+}
+
+/**
+ * Compte pharmacien ou administrateur, connecté avec sa double authentification faite (parcours réel :
+ * mot de passe, inscription du second facteur, confirmation par un code).
+ */
+export async function registerPrivileged(
+  app: NestExpressApplication,
+  role: 'PHARMACIST' | 'ADMIN',
+  firstName = 'Pierre',
+): Promise<RegisteredUser> {
+  const phone = newPhone();
+  const password = 'Un-bon-mot-de-passe-9';
+  const user = await app.get(UsersService).create({
+    phoneE164: `+242${phone}`,
+    firstName,
+    roles: [role],
+    status: 'ACTIVE',
+    credential: { type: 'PASSWORD', hash: await app.get(HashingService).hashSecret(password) },
+    timezone: 'Africa/Brazzaville',
+  });
+  const client = new TestClient(app);
+  const login = await client.post('/api/v1/auth/login', {
+    phone,
+    credential: { type: 'PASSWORD', value: password },
+  });
+  expect(login.body.status).toBe('totp_enrollment_required');
+  const enroll = await client.post('/api/v1/auth/totp/enroll');
+  const totp = new TOTP({
+    secret: Secret.fromBase32(enroll.body.secret as string),
+    digits: 6,
+    period: 30,
+    algorithm: 'SHA1',
+  });
+  const confirm = await client.post('/api/v1/auth/totp/confirm', { code: totp.generate() });
+  expect(confirm.status).toBe(200);
+  return { client, phone, userId: user.id };
 }
