@@ -71,4 +71,8 @@ export class ReminderSettingsDto {
   @Min(1)
   @Max(240)
   missedEscalationAfterMin?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  simpleMode?: boolean;
 }

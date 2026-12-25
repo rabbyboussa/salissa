@@ -2,11 +2,25 @@ import { apiGet, apiRequest } from '@/shared/api/http';
 import type { Intake } from '@/features/intakes/intakes-api';
 
 /** Droits proposés dans cette version ; les autres (mesures, rendez-vous, traitements, paiement) viendront avec leurs écrans. */
-export type CarePermission = 'VIEW_INTAKES' | 'RECEIVE_ALERTS';
-export const PERMISSIONS: CarePermission[] = ['VIEW_INTAKES', 'RECEIVE_ALERTS'];
+export type CarePermission =
+  'VIEW_INTAKES' | 'RECEIVE_ALERTS' | 'VIEW_MEASURES' | 'VIEW_APPOINTMENTS';
+export const PERMISSIONS: CarePermission[] = [
+  'VIEW_INTAKES',
+  'RECEIVE_ALERTS',
+  'VIEW_MEASURES',
+  'VIEW_APPOINTMENTS',
+];
+/** Cochés d'office à l'invitation ; les autres, le patient les accorde un à un. */
+export const DEFAULT_PERMISSIONS: Record<CarePermission, boolean> = {
+  VIEW_INTAKES: true,
+  RECEIVE_ALERTS: true,
+  VIEW_MEASURES: false,
+  VIEW_APPOINTMENTS: false,
+};
 
 export interface CareLink {
   id: string;
+  caregiverId: string;
   firstName: string;
   status: 'INVITED' | 'ACTIVE' | 'REVOKED' | 'DECLINED';
   initiatedBy: 'PATIENT' | 'CAREGIVER';

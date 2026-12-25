@@ -11,6 +11,7 @@ import BaseCheckbox from '@/shared/ui/BaseCheckbox.vue';
 import PageLayout from '@/shared/ui/PageLayout.vue';
 import StateView from '@/shared/ui/StateView.vue';
 import StatusBanner from '@/shared/ui/StatusBanner.vue';
+import { useSimpleMode } from '@/features/follow/use-simple-mode';
 import { authApi, type ConsentState } from './auth-api';
 
 const { t } = useI18n();
@@ -23,6 +24,14 @@ const consents = useQuery({
   queryKey: ['me', 'consents'],
   queryFn: () => authApi.consents(),
 });
+
+const { simple, set: setSimple } = useSimpleMode();
+const simpleSaved = ref(false);
+async function toggleSimple(value: boolean): Promise<void> {
+  simpleSaved.value = false;
+  await setSimple(value);
+  simpleSaved.value = true;
+}
 
 const saved = ref(false);
 const change = useMutation({
@@ -88,6 +97,21 @@ async function logout(): Promise<void> {
           @update:model-value="change.mutate({ type: 'CAREGIVER_SHARING', granted: $event })"
         />
       </template>
+    </section>
+
+    <section
+      v-if="session.hasRole('PATIENT')"
+      class="flex flex-col gap-3"
+      aria-labelledby="simple-title"
+    >
+      <h2 id="simple-title" class="text-xl font-bold">{{ t('follow.simple.settingTitle') }}</h2>
+      <p>{{ t('follow.simple.settingBody') }}</p>
+      <BaseCheckbox
+        :model-value="simple"
+        :label="t('follow.simple.settingLabel')"
+        @update:model-value="toggleSimple"
+      />
+      <StatusBanner v-if="simpleSaved" variant="success" :title="t('follow.simple.settingSaved')" />
     </section>
 
     <RouterLink

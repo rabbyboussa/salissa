@@ -9,7 +9,7 @@ const props = defineProps<{
   required?: boolean;
   optionalLabel?: string;
   errorPrefix?: string;
-  type?: 'text' | 'tel' | 'email' | 'password' | 'search';
+  type?: 'text' | 'tel' | 'email' | 'password' | 'search' | 'date' | 'time';
   inputmode?: 'text' | 'numeric' | 'tel' | 'email';
   autocomplete?: string;
   placeholder?: string;

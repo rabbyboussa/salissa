@@ -112,6 +112,14 @@ model User {
   careAlerts      CareAlert[]
   careDeliveries  CareAlertDelivery[]
 
+  measurements          Measurement[]
+  measurementThresholds MeasurementThreshold[]
+  healthProfile         HealthProfile?
+  emergencyContacts     EmergencyContact[]
+  emergencyCard         EmergencyCard?
+  appointments          Appointment[]
+  reports               Report[]
+
   @@map("users")
 }
 
@@ -142,6 +150,8 @@ model PatientProfile {
   /// Délai avant de prévenir le proche suivant (minutes) quand le précédent n'a pas réagi.
   helpEscalationAfterMin   Int      @default(10) @map("help_escalation_after_min")
   missedEscalationAfterMin Int      @default(20) @map("missed_escalation_after_min")
+  /// Mode simplifié : trois actions seulement (mes médicaments, appeler, aide).
+  simpleMode               Boolean  @default(false) @map("simple_mode")
   createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -710,4 +720,301 @@ model CareNudge {
 
   @@index([patientId, caregiverId, createdAt(sort: Desc)])
   @@map("care_nudges")
+}
+
+// ── Phase 4 : suivi (mesures, rendez-vous, conseils, rapports, carte d'urgence) ─────────────────────────
+
+enum MeasurementKind {
+  GLUCOSE
+  BLOOD_PRESSURE
+  WEIGHT
+  PULSE
+  TEMPERATURE
+  SYMPTOM
+
+  @@map("measurement_kind")
+}
+
+enum MeasurementContext {
+  FASTING
+  AFTER_MEAL
+
+  @@map("measurement_context")
+}
+
+/// Contexte d'un seuil : la glycémie à jeun et après repas ont chacune leurs valeurs, les autres mesures « ANY ».
+enum ThresholdScope {
+  ANY
+  FASTING
+  AFTER_MEAL
+
+  @@map("threshold_scope")
+}
+
+enum AppointmentKind {
+  CONSULTATION
+  ANALYSIS
+  CHECKUP
+  OTHER
+
+  @@map("appointment_kind")
+}
+
+enum AppointmentStatus {
+  PLANNED
+  DONE
+  CANCELLED
+
+  @@map("appointment_status")
+}
+
+enum CompanionStatus {
+  PROPOSED
+  ACCEPTED
+  DECLINED
+
+  @@map("companion_status")
+}
+
+enum AdviceCategory {
+  FOOD
+  ACTIVITY
+  CARE
+  WARNING_SIGNS
+
+  @@map("advice_category")
+}
+
+enum AdviceStatus {
+  DRAFT
+  IN_REVIEW
+  VALIDATED
+  PUBLISHED
+  ARCHIVED
+
+  @@map("advice_status")
+}
+
+enum ReportStatus {
+  PENDING
+  READY
+  FAILED
+  EXPIRED
+
+  @@map("report_status")
+}
+
+/// Une mesure saisie par le patient, en entiers dans une unité fixe :
+/// glycémie en mg/dL, tension en mmHg (value1 = systolique, value2 = diastolique), poids en 100 g,
+/// pouls en battements/min, température en dixièmes de °C. Un symptôme n'a qu'un texte.
+model Measurement {
+  id            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId     String              @map("patient_id") @db.Uuid
+  kind          MeasurementKind
+  value1        Int?
+  value2        Int?
+  context       MeasurementContext?
+  symptomText   String?             @map("symptom_text")
+  measuredAt    DateTime            @map("measured_at") @db.Timestamptz(6)
+  /// Identifiant créé par l'appareil : un renvoi de la même saisie (hors connexion) ne crée rien de plus.
+  clientEventId String              @unique @map("client_event_id") @db.Uuid
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  patient User @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId, kind, measuredAt(sort: Desc)])
+  @@map("measurements")
+}
+
+/// Seuils personnels, saisis tels que donnés par le médecin. L'application n'en propose ni n'en calcule aucun.
+model MeasurementThreshold {
+  id        String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId String          @map("patient_id") @db.Uuid
+  kind      MeasurementKind
+  scope     ThresholdScope  @default(ANY)
+  min1      Int?            @map("min_1")
+  max1      Int?            @map("max_1")
+  /// Seconde valeur (diastolique pour la tension).
+  min2      Int?            @map("min_2")
+  max2      Int?            @map("max_2")
+  /// D'où viennent ces valeurs (« Dr Moukala, décembre 2026 »), texte libre du patient.
+  note      String?
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  patient User @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@unique([patientId, kind, scope])
+  @@map("measurement_thresholds")
+}
+
+/// Fiche santé saisie par le patient : médecin traitant et allergies (texte libre, jamais interprété).
+model HealthProfile {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId            String   @unique @map("patient_id") @db.Uuid
+  doctorName           String?  @map("doctor_name")
+  doctorPhoneEncrypted String?  @map("doctor_phone_encrypted")
+  allergies            String?
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  patient User @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@map("health_profiles")
+}
+
+/// Personne à prévenir, saisie par le patient (nom + téléphone chiffré). Sert à « Appeler » et à la carte d'urgence.
+model EmergencyContact {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId      String   @map("patient_id") @db.Uuid
+  name           String
+  relation       String?
+  phoneEncrypted String   @map("phone_encrypted")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  patient User @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId, createdAt])
+  @@map("emergency_contacts")
+}
+
+/// Carte d'urgence : active tant qu'un jeton (haché) existe. Le patient choisit ce qui y figure et peut la révoquer.
+model EmergencyCard {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId      String    @unique @map("patient_id") @db.Uuid
+  tokenHash      String?   @unique @map("token_hash")
+  showAllergies  Boolean   @default(true) @map("show_allergies")
+  showTreatments Boolean   @default(true) @map("show_treatments")
+  showContacts   Boolean   @default(true) @map("show_contacts")
+  expiresAt      DateTime? @map("expires_at") @db.Timestamptz(6)
+  activatedAt    DateTime? @map("activated_at") @db.Timestamptz(6)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  patient User @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@map("emergency_cards")
+}
+
+/// Chaque lecture de la carte par un tiers (ajout seul). Aucune adresse IP n'est conservée.
+model EmergencyCardView {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId String   @map("patient_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([patientId, createdAt(sort: Desc)])
+  @@map("emergency_card_views")
+}
+
+model Appointment {
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId          String            @map("patient_id") @db.Uuid
+  kind               AppointmentKind
+  startsAt           DateTime          @map("starts_at") @db.Timestamptz(6)
+  practitioner       String?
+  location           String?
+  documentsToBring   String?           @map("documents_to_bring")
+  questionsToAsk     String?           @map("questions_to_ask")
+  /// Notes prises après la visite : privées, jamais montrées à un proche.
+  notes              String?
+  status             AppointmentStatus @default(PLANNED)
+  /// Rappels, en minutes avant le rendez-vous (par défaut J-7, J-1 et H-2).
+  reminderOffsetsMin Int[]             @default([10080, 1440, 120]) @map("reminder_offsets_min")
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  patient    User                   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  companions AppointmentCompanion[]
+  reminders  AppointmentReminder[]
+
+  @@index([patientId, startsAt])
+  @@index([status, startsAt])
+  @@map("appointments")
+}
+
+/// Un proche à qui le patient propose d'accompagner (il accepte ou refuse).
+model AppointmentCompanion {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  appointmentId String          @map("appointment_id") @db.Uuid
+  caregiverId   String          @map("caregiver_id") @db.Uuid
+  status        CompanionStatus @default(PROPOSED)
+  respondedAt   DateTime?       @map("responded_at") @db.Timestamptz(6)
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@unique([appointmentId, caregiverId])
+  @@index([caregiverId, status])
+  @@map("appointment_companions")
+}
+
+/// Trace d'un rappel de rendez-vous envoyé : l'unicité garantit « au plus une fois » par échéance.
+model AppointmentReminder {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  appointmentId String   @map("appointment_id") @db.Uuid
+  offsetMin     Int      @map("offset_min")
+  sentAt        DateTime @default(now()) @map("sent_at") @db.Timestamptz(6)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@unique([appointmentId, offsetMin])
+  @@map("appointment_reminders")
+}
+
+/// Fiche de conseils. Circuit : BROUILLON → EN RELECTURE → VALIDÉ → PUBLIÉ → ARCHIVÉ.
+/// Rien n'est validé ni publié sans professionnel identifié, source et date de révision (contrainte en base).
+model AdviceArticle {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug           String         @unique
+  title          String
+  /// Maladie concernée, en clair (« Diabète »).
+  conditionLabel String         @map("condition_label")
+  category       AdviceCategory
+  summary        String
+  /// Paragraphes de texte brut : aucun balisage, donc rien à échapper ni à injecter.
+  paragraphs     String[]
+  status         AdviceStatus   @default(DRAFT)
+  /// Contenu d'exemple non validé : jamais publiable en production.
+  isSample       Boolean        @default(false) @map("is_sample")
+  reviewerName   String?        @map("reviewer_name")
+  reviewerTitle  String?        @map("reviewer_title")
+  source         String?
+  sourceUrl      String?        @map("source_url")
+  reviewedOn     DateTime?      @map("reviewed_on") @db.Date
+  publishedAt    DateTime?      @map("published_at") @db.Timestamptz(6)
+  createdBy      String?        @map("created_by") @db.Uuid
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, conditionLabel])
+  @@map("advice_articles")
+}
+
+/// Rapport PDF pour le médecin, fabriqué par une tâche de fond puis rangé en stockage privé.
+model Report {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patientId   String       @map("patient_id") @db.Uuid
+  fromDate    DateTime     @map("from_date") @db.Date
+  toDate      DateTime     @map("to_date") @db.Date
+  status      ReportStatus @default(PENDING)
+  storageKey  String?      @map("storage_key")
+  sizeBytes   Int?         @map("size_bytes")
+  failureCode String?      @map("failure_code")
+  /// Le fichier est effacé après cette date.
+  expiresAt   DateTime     @map("expires_at") @db.Timestamptz(6)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  patient User @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId, createdAt(sort: Desc)])
+  @@index([status, expiresAt])
+  @@map("reports")
 }

@@ -1,18 +1,29 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { RouterLink } from 'vue-router';
+import { useSimpleMode } from '@/features/follow/use-simple-mode';
 import AppIcon from '@/shared/ui/AppIcon.vue';
 import AppShell from '@/shared/ui/AppShell.vue';
 import type { NavEntry } from '@/shared/ui/NavBar.vue';
 
-/** Cadre commun des écrans du patient : 4 entrées, barre du bas sur mobile, menu latéral sur ordinateur. */
+/** Cadre commun des écrans du patient : 4 entrées (3 en mode simplifié), barre du bas sur mobile, menu latéral sur ordinateur. */
 const { t } = useI18n();
-const entries: [NavEntry, NavEntry, NavEntry, NavEntry] = [
-  { to: '/', label: t('nav.home'), icon: 'home' },
-  { to: '/traitements', label: t('nav.treatments'), icon: 'pill' },
-  { to: '/agenda', label: t('nav.agenda'), icon: 'calendar' },
-  { to: '/compte', label: t('nav.profile'), icon: 'user' },
-];
+const { simple } = useSimpleMode();
+const entries = computed<[NavEntry, NavEntry?, NavEntry?, NavEntry?]>(() =>
+  simple.value
+    ? [
+        { to: '/', label: t('nav.home'), icon: 'home' },
+        { to: '/medicaments', label: t('follow.simple.medicines'), icon: 'pill' },
+        { to: '/compte', label: t('nav.profile'), icon: 'user' },
+      ]
+    : [
+        { to: '/', label: t('nav.home'), icon: 'home' },
+        { to: '/traitements', label: t('nav.treatments'), icon: 'pill' },
+        { to: '/sante', label: t('nav.health'), icon: 'heart' },
+        { to: '/compte', label: t('nav.profile'), icon: 'user' },
+      ],
+);
 </script>
 
 <template>

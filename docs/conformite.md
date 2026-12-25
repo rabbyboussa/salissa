@@ -82,3 +82,15 @@
 - **Demande d'aide et urgence.** Salissa n'est pas un service d'urgence ; l'écran le dit. Les numéros d'urgence sont saisis par l'exploitant (`EMERGENCY_NUMBERS`), jamais devinés : **à renseigner et vérifier avant toute mise en service**. Aucune garantie de délai ni de réception (réseau, téléphone éteint, proche indisponible) : à formuler dans les conditions d'utilisation. Responsabilité en cas d'alerte non reçue : à examiner.
 - **Position.** Partagée par choix, chiffrée, effacée après 24 h. Base légale et information à prévoir.
 - **Invitations.** Anti-énumération (réponse identique), jetons hachés à usage unique, limite quotidienne.
+
+## 11. Suivi : mesures, rendez-vous, conseils, rapports, carte d'urgence (phase 4)
+
+À faire valider par un juriste (et, pour le texte santé, par un professionnel de santé). **Rien ici ne vaut conformité.**
+
+- **Carte d'urgence publique.** Une personne qui détient le lien lit, sans compte, ce que le patient a choisi de montrer (allergies, traitements, personnes à prévenir). Base légale, information du patient, durée de validité par défaut et risque de lien transmis ou photographié : à examiner. Lectures journalisées sans adresse IP.
+- **Message « hors valeurs ».** Le texte « Cette mesure sort des valeurs données par votre médecin. Contactez-le, ou appelez un proche. » doit être validé par un professionnel. Salissa ne propose ni ne calcule aucun seuil.
+- **Partage avec les proches.** Mesures, symptômes et rendez-vous sont partagés droit par droit ; les symptômes suivent `VIEW_MEASURES` : confirmer que ce regroupement est acceptable.
+- **Rapports PDF.** Contiennent des données de santé ; conservation 7 jours dans un stockage privé, lien signé de 60 secondes. Durée et base légale à confirmer.
+- **Contenus d'exemple.** Les trois fiches fournies sont marquées « contenu d'exemple non validé », sans contenu médical réel, et ne sont pas servies en production. Toute fiche réelle exige un professionnel identifié, une source et une date de révision.
+- **Notifications de rendez-vous.** Neutres écran verrouillé ; le praticien et le lieu n'apparaissent que dans l'application et le fichier `.ics`.
+- **Lecture à voix haute.** Assurée par le navigateur (voix locale) ; aucun texte n'est envoyé à un service tiers par Salissa.

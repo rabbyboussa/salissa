@@ -12,6 +12,7 @@ import PageLayout from '@/shared/ui/PageLayout.vue';
 import StateView from '@/shared/ui/StateView.vue';
 import StatusBanner from '@/shared/ui/StatusBanner.vue';
 import { careApi, type CaregiverAlert } from './care-api';
+import CaregiverFollowSections from '@/features/follow/CaregiverFollowSections.vue';
 import CaregiverShell from './CaregiverShell.vue';
 
 const { t } = useI18n();
@@ -35,6 +36,15 @@ const alerts = useQuery({
   refetchInterval: 15_000,
   retry: 0,
 });
+
+const patients = useQuery({
+  queryKey: ['care', 'patients'],
+  queryFn: ({ signal }) => careApi.patients(signal),
+  retry: 0,
+});
+const myRights = computed(
+  () => patients.data.value?.items.find((p) => p.patientId === patientId.value)?.permissions ?? [],
+);
 
 const data = computed(() => dashboard.data.value);
 const clock = (iso: string | null) =>
@@ -195,6 +205,12 @@ const when = (iso: string) =>
         <StatusBanner v-if="action.error.value" variant="error" :title="t('common.errorPrefix')">{{
           action.error.value
         }}</StatusBanner>
+
+        <CaregiverFollowSections
+          :patient-id="patientId"
+          :timezone="data.timezone"
+          :permissions="myRights"
+        />
 
         <BaseCard :title="t('family.caregiver.alertsTitle')">
           <p v-if="alerts.isError.value" class="text-muted">

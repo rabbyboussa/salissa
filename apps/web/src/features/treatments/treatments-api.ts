@@ -63,6 +63,7 @@ export interface ReminderSettings {
   helpEscalationAfterMin: number;
   missedEscalationAfterMin: number;
   showNameInNotifications: boolean;
+  simpleMode: boolean;
 }
 
 export const treatmentsApi = {

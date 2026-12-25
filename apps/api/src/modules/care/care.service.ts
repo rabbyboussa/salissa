@@ -22,6 +22,8 @@ const MAX_INVITES_PER_DAY = 20;
 
 export interface CareLinkView {
   id: string;
+  /** Identifiant du proche (opaque) : sert à lui proposer d'accompagner à un rendez-vous. */
+  caregiverId: string;
   /** Prénom de l'autre personne. */
   firstName: string;
   status: CareStatus;
@@ -503,6 +505,7 @@ function notFound() {
 function toView(
   row: {
     id: string;
+    caregiverId: string;
     status: CareStatus;
     initiatedBy: 'PATIENT' | 'CAREGIVER';
     escalationRank: number;
@@ -512,6 +515,7 @@ function toView(
 ): CareLinkView {
   return {
     id: row.id,
+    caregiverId: row.caregiverId,
     firstName,
     status: row.status,
     initiatedBy: row.initiatedBy,

@@ -3,19 +3,25 @@ import { useI18n } from 'vue-i18n';
 import { RouterLink } from 'vue-router';
 import { useSessionStore } from '@/stores/session';
 import CaregiverHome from '@/features/care/CaregiverHome.vue';
+import SimpleHome from '@/features/follow/SimpleHome.vue';
+import { useSimpleMode } from '@/features/follow/use-simple-mode';
 import PatientHome from '@/features/intakes/PatientHome.vue';
 import { useApiStatus } from './useApiStatus';
 
 const { t } = useI18n();
 const session = useSessionStore();
 const { isPending, isError, refetch } = useApiStatus();
+const { simple } = useSimpleMode();
 
 const linkClass =
   'inline-flex min-h-16 items-center justify-center rounded-control border-2 px-6 text-center text-xl font-bold';
 </script>
 
 <template>
-  <PatientHome v-if="session.isAuthenticated && session.hasRole('PATIENT')" />
+  <template v-if="session.isAuthenticated && session.hasRole('PATIENT')">
+    <SimpleHome v-if="simple" />
+    <PatientHome v-else />
+  </template>
   <CaregiverHome v-else-if="session.isAuthenticated && session.hasRole('CAREGIVER')" />
   <section v-else class="mx-auto flex max-w-xl flex-col gap-6 px-4 py-8">
     <h1 class="text-3xl font-bold">
@@ -29,6 +35,13 @@ const linkClass =
 
     <nav class="flex flex-col gap-3" :aria-label="t('nav.label')">
       <template v-if="session.isAuthenticated">
+        <RouterLink
+          v-if="session.hasRole('HEALTH_EDITOR')"
+          :to="{ name: 'advice-editor' }"
+          :class="[linkClass, 'border-primary bg-primary text-on-primary']"
+        >
+          {{ t('follow.editor.title') }}
+        </RouterLink>
         <RouterLink
           :to="{ name: 'account' }"
           :class="[linkClass, 'border-primary bg-primary text-on-primary']"

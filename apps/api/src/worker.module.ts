@@ -10,11 +10,15 @@ import { SystemProcessor } from './infrastructure/queue/system.processor';
 import { SecurityModule } from './common/security/security.module';
 import { EventsModule } from './common/events/domain-events.service';
 import { OutboxModule } from './common/outbox/outbox.module';
+import { AppointmentsModule } from './modules/appointments/appointments.module';
+import { AppointmentsProcessor } from './modules/appointments/appointments.processor';
 import { CareModule } from './modules/care/care.module';
 import { CareProcessor } from './modules/care/care.processor';
 import { IntakesModule } from './modules/intakes/intakes.module';
 import { PlanningProcessor } from './modules/intakes/planning.processor';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { ReportsModule } from './modules/reports/reports.module';
+import { ReportsProcessor } from './modules/reports/reports.processor';
 import { TreatmentsModule } from './modules/treatments/treatments.module';
 
 /** Point d'entrée des tâches de fond : mêmes infrastructures que l'API, sans HTTP. */
@@ -36,7 +40,15 @@ import { TreatmentsModule } from './modules/treatments/treatments.module';
     NotificationsModule,
     IntakesModule,
     CareModule,
+    AppointmentsModule,
+    ReportsModule,
   ],
-  providers: [SystemProcessor, PlanningProcessor, CareProcessor],
+  providers: [
+    SystemProcessor,
+    PlanningProcessor,
+    CareProcessor,
+    AppointmentsProcessor,
+    ReportsProcessor,
+  ],
 })
 export class WorkerModule {}

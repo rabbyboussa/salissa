@@ -5,7 +5,9 @@ import { normalizePhone } from './common/phone';
 import { HashingService } from './common/security/hashing.service';
 import { APP_CONFIG, type AppConfig } from './config/config.module';
 import { PrismaService } from './infrastructure/prisma/prisma.service';
+import { AdviceService } from './modules/advice/advice.service';
 import { ConsentsService } from './modules/consents/consents.service';
+import { EmergencyService } from './modules/emergency/emergency.service';
 import { UsersService } from './modules/users/users.service';
 
 /**
@@ -22,6 +24,12 @@ const DEMO_ACCOUNTS = [
   { phone: '06 000 00 04', firstName: 'Docteur Pharma', lastName: '(démo)', roles: ['PHARMACIST'] },
   { phone: '06 000 00 05', firstName: 'Eliot', lastName: 'Livreur (démo)', roles: ['COURIER'] },
   { phone: '06 000 00 06', firstName: 'Fanny', lastName: 'Admin (démo)', roles: ['ADMIN'] },
+  {
+    phone: '06 000 00 07',
+    firstName: 'Hélène',
+    lastName: 'Éditrice santé (démo)',
+    roles: ['HEALTH_EDITOR'],
+  },
 ] as const;
 
 async function main(): Promise<void> {
@@ -60,6 +68,7 @@ async function main(): Promise<void> {
       );
     }
     await linkDemoCaregivers(app.get(PrismaService), users, config.countryCallingCode);
+    await seedFollowUp(app, users, config.countryCallingCode);
     process.stdout.write(
       `\nMot de passe de tous les comptes de démonstration : ${DEMO_PASSWORD}\n`,
     );
@@ -81,7 +90,16 @@ async function linkDemoCaregivers(
   const patient = await find('06 000 00 01');
   if (!patient) return;
   const plan = [
-    { phone: '06 000 00 02', rank: 1, permissions: ['VIEW_INTAKES', 'RECEIVE_ALERTS'] as const },
+    {
+      phone: '06 000 00 02',
+      rank: 1,
+      permissions: [
+        'VIEW_INTAKES',
+        'RECEIVE_ALERTS',
+        'VIEW_MEASURES',
+        'VIEW_APPOINTMENTS',
+      ] as const,
+    },
     { phone: '06 000 00 03', rank: 2, permissions: ['VIEW_INTAKES', 'RECEIVE_ALERTS'] as const },
   ];
   for (const entry of plan) {
@@ -94,7 +112,14 @@ async function linkDemoCaregivers(
         status: { in: ['ACTIVE', 'INVITED'] },
       },
     });
-    if (open) continue;
+    if (open) {
+      // Liens déjà créés par une version précédente : on ajoute seulement les droits qui manquent.
+      await prisma.carePermissionGrant.createMany({
+        data: entry.permissions.map((permission) => ({ relationshipId: open.id, permission })),
+        skipDuplicates: true,
+      });
+      continue;
+    }
     await prisma.careRelationship.create({
       data: {
         patientId: patient.id,
@@ -107,6 +132,132 @@ async function linkDemoCaregivers(
       },
     });
     process.stdout.write(`lien de suivi créé : Awa ← ${entry.phone}\n`);
+  }
+}
+
+const SAMPLE_NOTICE =
+  'Texte d’exemple pour montrer la mise en page. Il ne contient aucun conseil médical : demandez conseil à votre médecin ou à votre pharmacien.';
+
+/** Mesures, rendez-vous, fiche santé et fiches de conseils d'exemple (tout est fictif, rien n'est un avis médical). */
+async function seedFollowUp(
+  app: Awaited<ReturnType<typeof NestFactory.createApplicationContext>>,
+  users: UsersService,
+  callingCode: string,
+): Promise<void> {
+  const prisma = app.get(PrismaService);
+  const e164 = normalizePhone('06 000 00 01', callingCode);
+  const patient = e164 ? await users.findByPhone(e164) : null;
+  if (!patient) return;
+  const day = 86_400_000;
+  const now = Date.now();
+
+  if ((await prisma.measurement.count({ where: { patientId: patient.id } })) === 0) {
+    const rows = [];
+    for (let i = 0; i < 10; i += 1) {
+      rows.push({
+        patientId: patient.id,
+        kind: 'GLUCOSE' as const,
+        value1: 95 + ((i * 7) % 40),
+        context: 'FASTING' as const,
+        measuredAt: new Date(now - i * day - 3_600_000),
+        clientEventId: crypto.randomUUID(),
+      });
+    }
+    for (let i = 0; i < 6; i += 1) {
+      rows.push({
+        patientId: patient.id,
+        kind: 'BLOOD_PRESSURE' as const,
+        value1: 118 + ((i * 5) % 20),
+        value2: 76 + ((i * 3) % 12),
+        measuredAt: new Date(now - i * day * 2 - 7_200_000),
+        clientEventId: crypto.randomUUID(),
+      });
+    }
+    await prisma.measurement.createMany({ data: rows });
+    await prisma.measurementThreshold.create({
+      data: {
+        patientId: patient.id,
+        kind: 'GLUCOSE',
+        scope: 'FASTING',
+        min1: 80,
+        max1: 120,
+        note: 'Valeurs d’exemple pour la démonstration, pas un avis médical',
+      },
+    });
+    process.stdout.write('mesures d’exemple créées pour Awa\n');
+  }
+
+  if ((await prisma.appointment.count({ where: { patientId: patient.id } })) === 0) {
+    await prisma.appointment.createMany({
+      data: [
+        {
+          patientId: patient.id,
+          kind: 'CONSULTATION',
+          startsAt: new Date(now + 5 * day),
+          practitioner: 'Dr Démo',
+          location: 'Cabinet d’exemple',
+          documentsToBring: 'Carnet de santé, dernières analyses',
+          questionsToAsk: 'Question d’exemple',
+        },
+        {
+          patientId: patient.id,
+          kind: 'ANALYSIS',
+          startsAt: new Date(now + 20 * day),
+          location: 'Laboratoire d’exemple',
+        },
+      ],
+    });
+    process.stdout.write('rendez-vous d’exemple créés pour Awa\n');
+  }
+
+  const emergency = app.get(EmergencyService);
+  if ((await emergency.contacts(patient.id)).length === 0) {
+    await emergency.addContact(patient.id, {
+      name: 'Brice (démo)',
+      relation: 'Proche',
+      phone: '06 000 00 02',
+    });
+    await emergency.setHealthProfile(patient.id, {
+      doctorName: 'Dr Démo',
+      doctorPhone: '06 000 00 09',
+      allergies: 'Allergie d’exemple (démonstration)',
+    });
+  }
+
+  const advice = app.get(AdviceService);
+  const editorPhone = normalizePhone('06 000 00 07', callingCode);
+  const editor = editorPhone ? await users.findByPhone(editorPhone) : null;
+  const samples = [
+    { title: 'Exemple : l’alimentation au quotidien', category: 'FOOD' as const },
+    { title: 'Exemple : bouger chaque jour', category: 'ACTIVITY' as const },
+    { title: 'Exemple : prendre soin de soi', category: 'CARE' as const },
+  ];
+  for (const sample of samples) {
+    const exists = await prisma.adviceArticle.findFirst({ where: { title: sample.title } });
+    if (exists) continue;
+    const created = await advice.create(editor?.id ?? patient.id, {
+      title: sample.title,
+      conditionLabel: 'Exemple',
+      category: sample.category,
+      summary: 'Fiche d’exemple, non validée.',
+      paragraphs: [
+        SAMPLE_NOTICE,
+        'Les vraies fiches sont écrites et relues par un professionnel de santé.',
+      ],
+    });
+    // Contenu d'exemple : publié pour la démonstration seulement, jamais en production (voir AdviceService).
+    await prisma.adviceArticle.update({
+      where: { id: created.id },
+      data: {
+        isSample: true,
+        status: 'PUBLISHED',
+        reviewerName: 'Relecteur fictif',
+        reviewerTitle: 'Exemple non validé',
+        source: 'Contenu d’exemple',
+        reviewedOn: new Date(),
+        publishedAt: new Date(),
+      },
+    });
   }
 }
 

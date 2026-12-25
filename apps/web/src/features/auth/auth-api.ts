@@ -1,6 +1,7 @@
 import { apiRequest } from '@/shared/api/http';
 
-export type RoleName = 'PATIENT' | 'CAREGIVER' | 'PHARMACIST' | 'COURIER' | 'ADMIN';
+export type RoleName =
+  'PATIENT' | 'CAREGIVER' | 'PHARMACIST' | 'COURIER' | 'HEALTH_EDITOR' | 'ADMIN';
 export type CredentialType = 'PASSWORD' | 'PIN';
 
 export interface PublicUser {

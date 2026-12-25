@@ -14,7 +14,16 @@ export type IconName =
   | 'arrow'
   | 'inbox'
   | 'spinner'
-  | 'heart';
+  | 'heart'
+  | 'chart'
+  | 'file'
+  | 'card'
+  | 'book'
+  | 'plus'
+  | 'trash'
+  | 'download'
+  | 'speaker'
+  | 'settings';
 
 defineProps<{ name: IconName }>();
 
@@ -34,6 +43,16 @@ const paths: Record<IconName, string> = {
   inbox: 'M4 13l2-8h12l2 8M4 13v6h16v-6M4 13h5a3 3 0 006 0h5',
   spinner: 'M12 3a9 9 0 109 9',
   heart: 'M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z',
+  chart: 'M4 4v16h16M8 15l3-4 3 2 5-6',
+  file: 'M7 3h7l5 5v12a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1zM14 3v5h5M9 13h6M9 17h6',
+  card: 'M4 6h16a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V7a1 1 0 011-1zM7 11h4M7 14.5h6M16 10.5a1.5 1.5 0 110 .01',
+  book: 'M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3V4zM5 17a3 3 0 013-3h11',
+  plus: 'M12 5v14M5 12h14',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
+  download: 'M12 4v11M7 11l5 5 5-5M5 20h14',
+  speaker: 'M4 9.5h4l5-4v13l-5-4H4v-5zM16.5 9a4 4 0 010 6M19 6.5a7.5 7.5 0 010 11',
+  settings:
+    'M12 15a3 3 0 100-6 3 3 0 000 6zM19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z',
 };
 </script>
 

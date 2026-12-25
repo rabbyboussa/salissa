@@ -54,6 +54,14 @@ depuis Awa, le bouton « J'ai besoin d'aide » prévient Brice ; Carine l'est ap
 Les numéros d'urgence affichés viennent de `EMERGENCY_NUMBERS` (vide par défaut, voir `.env.example`). Test de bout en
 bout : `E2E_BASE_URL=http://localhost:5173 pnpm --filter @salissa/web test:e2e care --workers=1`.
 
+## Tester le suivi
+
+Après `pnpm --filter @salissa/api seed` : connectez-vous avec Awa (`06 000 00 01`) puis ouvrez « Ma santé » (mesures,
+rendez-vous, conseils, rapport PDF, carte d'urgence). Brice (`06 000 00 02`) voit ses mesures et ses rendez-vous depuis
+« Voir » ; Hélène, éditrice santé (`06 000 00 07`), gère les fiches conseils (`/editeur/conseils`). Les fiches fournies
+sont des exemples non validés, visibles seulement hors production. Le mode simplifié s'active dans « Mon compte ».
+Test de bout en bout : `E2E_BASE_URL=http://localhost:5173 pnpm --filter @salissa/web test:e2e follow --workers=1`.
+
 ## Vérifications
 
 ```bash

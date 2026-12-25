@@ -9,6 +9,7 @@ import StateView from '@/shared/ui/StateView.vue';
 import { useSessionStore } from '@/stores/session';
 import { careApi } from './care-api';
 import CaregiverShell from './CaregiverShell.vue';
+import ProposalsCard from '@/features/follow/ProposalsCard.vue';
 
 const { t } = useI18n();
 const session = useSessionStore();
@@ -52,18 +53,27 @@ const patients = useQuery({
           </RouterLink>
         </template>
       </StateView>
-      <ul v-else class="flex flex-col gap-4">
-        <li v-for="p in patients.data.value?.items" :key="p.patientId">
-          <RouterLink
-            :to="{ name: 'follow', params: { patientId: p.patientId } }"
-            class="flex min-h-16 items-center justify-between gap-3 rounded-card border-2 border-primary bg-surface p-4 text-2xl font-bold text-primary"
-            data-testid="patient-card"
-          >
-            <span class="break-words">{{ p.firstName }}</span>
-            <span class="text-lg">{{ t('family.caregiver.open') }}</span>
-          </RouterLink>
-        </li>
-      </ul>
+      <template v-else>
+        <ProposalsCard />
+        <ul class="flex flex-col gap-4">
+          <li v-for="p in patients.data.value?.items" :key="p.patientId">
+            <RouterLink
+              :to="{ name: 'follow', params: { patientId: p.patientId } }"
+              class="flex min-h-16 items-center justify-between gap-3 rounded-card border-2 border-primary bg-surface p-4 text-2xl font-bold text-primary"
+              data-testid="patient-card"
+            >
+              <span class="break-words">{{ p.firstName }}</span>
+              <span class="text-lg">{{ t('family.caregiver.open') }}</span>
+            </RouterLink>
+          </li>
+        </ul>
+        <RouterLink
+          :to="{ name: 'advice' }"
+          class="inline-flex min-h-12 items-center font-bold text-primary underline"
+        >
+          {{ t('follow.caregiver.adviceLink') }}
+        </RouterLink>
+      </template>
     </PageLayout>
   </CaregiverShell>
 </template>

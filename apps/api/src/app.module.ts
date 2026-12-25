@@ -16,7 +16,12 @@ import { CsrfGuard } from './modules/auth/csrf.guard';
 import { EventsModule } from './common/events/domain-events.service';
 import { OutboxModule } from './common/outbox/outbox.module';
 import { HealthModule } from './modules/health/health.module';
+import { AdviceModule } from './modules/advice/advice.module';
+import { AppointmentsModule } from './modules/appointments/appointments.module';
 import { CareModule } from './modules/care/care.module';
+import { EmergencyModule } from './modules/emergency/emergency.module';
+import { MeasurementsModule } from './modules/measurements/measurements.module';
+import { ReportsModule } from './modules/reports/reports.module';
 import { IntakesModule } from './modules/intakes/intakes.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { TreatmentsModule } from './modules/treatments/treatments.module';
@@ -47,6 +52,11 @@ import { VersionController } from './modules/version.controller';
     NotificationsModule,
     IntakesModule,
     CareModule,
+    MeasurementsModule,
+    AppointmentsModule,
+    AdviceModule,
+    EmergencyModule,
+    ReportsModule,
     HealthModule,
   ],
   controllers: [VersionController],

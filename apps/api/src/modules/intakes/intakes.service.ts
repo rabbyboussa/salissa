@@ -141,6 +141,21 @@ export class IntakesService {
     return { d7: within(7), d30: within(30), d90: within(90) };
   }
 
+  /** Observance sur une période libre (rapport pour le médecin) : mêmes règles que `adherence`. */
+  async adherenceBetween(
+    patientId: string,
+    from: Date,
+    to: Date,
+    now = new Date(),
+  ): Promise<Adherence> {
+    const end = to.getTime() > now.getTime() ? now : to;
+    const rows = await this.prisma.intake.findMany({
+      where: { patientId, asNeeded: false, scheduledAt: { gte: from, lt: end } },
+      select: { status: true, asNeeded: true },
+    });
+    return computeAdherence(rows);
+  }
+
   // ── Événements (confirmer, sauter, reporter, annuler) ─────────────────────
 
   async applyEvents(

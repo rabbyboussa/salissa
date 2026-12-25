@@ -12,7 +12,13 @@ import ConfirmDialog from '@/shared/ui/ConfirmDialog.vue';
 import PageLayout from '@/shared/ui/PageLayout.vue';
 import StateView from '@/shared/ui/StateView.vue';
 import StatusBanner from '@/shared/ui/StatusBanner.vue';
-import { careApi, PERMISSIONS, type CareLink, type CarePermission } from './care-api';
+import {
+  careApi,
+  DEFAULT_PERMISSIONS,
+  PERMISSIONS,
+  type CareLink,
+  type CarePermission,
+} from './care-api';
 import { qrShape, type QrShape } from './qr';
 
 const { t } = useI18n();
@@ -41,10 +47,7 @@ const caregivers = computed(() => list.data.value?.items ?? []);
 
 // Invitation par numéro
 const invitePhone = ref('');
-const inviteRights = reactive<Record<CarePermission, boolean>>({
-  VIEW_INTAKES: true,
-  RECEIVE_ALERTS: true,
-});
+const inviteRights = reactive<Record<CarePermission, boolean>>({ ...DEFAULT_PERMISSIONS });
 const inviteDone = ref(false);
 const rightsOf = (rights: Record<CarePermission, boolean>) => PERMISSIONS.filter((p) => rights[p]);
 
@@ -99,8 +102,7 @@ async function remove(): Promise<void> {
 
 // Demandes reçues d'un proche
 const requestRights = reactive<Record<string, Record<CarePermission, boolean>>>({});
-const rightsFor = (id: string) =>
-  (requestRights[id] ??= { VIEW_INTAKES: true, RECEIVE_ALERTS: true });
+const rightsFor = (id: string) => (requestRights[id] ??= { ...DEFAULT_PERMISSIONS });
 const respond = useMutation({
   mutationFn: async (input: { id: string; accept: boolean }) => {
     if (input.accept) await careApi.accept(input.id, rightsOf(rightsFor(input.id)));

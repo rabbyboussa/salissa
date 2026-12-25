@@ -158,6 +158,15 @@ export class UsersService {
   }
 
   /** Rôles d'un compte (ex. : seul un compte « proche » peut être invité comme proche). */
+  /** « Prénom Nom » pour un document destiné au médecin du patient (jamais pour un proche). */
+  async fullName(userId: string): Promise<string> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { firstName: true, lastName: true },
+    });
+    return user ? [user.firstName, user.lastName].filter(Boolean).join(' ') : '';
+  }
+
   async rolesOf(userId: string): Promise<RoleName[]> {
     const rows = await this.prisma.userRole.findMany({ where: { userId }, select: { role: true } });
     return rows.map((row) => row.role);
@@ -181,6 +190,7 @@ export interface PatientSettings {
   smsAfterMin: number;
   missedAfterMin: number;
   showNameInNotifications: boolean;
+  simpleMode: boolean;
 }
 
 function toSettings(profile: {
@@ -191,6 +201,7 @@ function toSettings(profile: {
   smsAfterMin: number;
   missedAfterMin: number;
   showNameInNotifications: boolean;
+  simpleMode: boolean;
 }): PatientSettings {
   return {
     timezone: profile.timezone,
@@ -200,5 +211,6 @@ function toSettings(profile: {
     smsAfterMin: profile.smsAfterMin,
     missedAfterMin: profile.missedAfterMin,
     showNameInNotifications: profile.showNameInNotifications,
+    simpleMode: profile.simpleMode,
   };
 }
